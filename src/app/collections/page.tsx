@@ -67,10 +67,8 @@ export default async function CollectionsPage({ searchParams }: CollectionsPageP
     getWebsiteNavigation('footer_navigation'),
   ]);
 
-  // Only display categories supported by actual product data or confirmed business offerings
-  const supportedCategories = categories.filter((cat) =>
-    diamonds.some((d) => d.category_id === cat.id)
-  );
+  // Include all active categories so links from Home Cut Categories filter cleanly
+  const activeCategories = categories.length > 0 ? categories : [];
 
   const initialCat = searchParams?.category || 'all';
 
@@ -107,7 +105,7 @@ export default async function CollectionsPage({ searchParams }: CollectionsPageP
       <main className="flex-grow">
         <CollectionsView
           initialDiamonds={diamonds}
-          categories={supportedCategories.length > 0 ? supportedCategories : categories}
+          categories={activeCategories}
           initialCategoryFilter={initialCat}
         />
       </main>

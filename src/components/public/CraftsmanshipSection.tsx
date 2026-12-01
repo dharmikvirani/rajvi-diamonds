@@ -35,7 +35,7 @@ export default function CraftsmanshipSection({
       tagline: 'Rough Evaluation & Shape Planning',
       description:
         'Each rough crystal is carefully evaluated for optical transparency and natural grain structure before determining the ideal fancy-cut silhouette.',
-      image_url: '/images/cuts2.jpeg',
+      image_url: 'https://res.cloudinary.com/b2fsbbzr/image/upload/v1796095901/rajvi-diamonds/craftsmanship-step-1-rough-selection.jpg',
       image_alt: 'Rough diamond evaluation and shape planning',
       badge: 'Crystal Planning',
     },
@@ -45,7 +45,7 @@ export default function CraftsmanshipSection({
       tagline: 'Geometric Contours & Proportions',
       description:
         'Facet proportions are mathematically calculated to shape the distinctive geometry—whether the eight-fold dome of Rose Octagone or the curves of the Tulip cut.',
-      image_url: '/images/cuts.jpeg',
+      image_url: 'https://res.cloudinary.com/b2fsbbzr/image/upload/v1796095902/rajvi-diamonds/craftsmanship-step-2-facet-planning.jpg',
       image_alt: 'Diamond facet planning and geometric proportions',
       badge: 'Facet Geometry',
     },

@@ -190,7 +190,7 @@ export default async function AboutPage() {
             <div className="bg-[#FAF8F5] border border-rajvi-borderLight rounded-sm overflow-hidden shadow-sm group">
               <div className="relative aspect-[4/3] overflow-hidden bg-white">
                 <Image
-                  src="/images/cuts2.jpeg"
+                  src="https://res.cloudinary.com/b2fsbbzr/image/upload/v1796095901/rajvi-diamonds/craftsmanship-step-1-rough-selection.jpg"
                   alt="Rough diamond crystal evaluation and grain planning in Surat"
                   fill
                   className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
@@ -212,7 +212,7 @@ export default async function AboutPage() {
             <div className="bg-[#FAF8F5] border border-rajvi-borderLight rounded-sm overflow-hidden shadow-sm group">
               <div className="relative aspect-[4/3] overflow-hidden bg-white">
                 <Image
-                  src="/images/cuts.jpeg"
+                  src="https://res.cloudinary.com/b2fsbbzr/image/upload/v1796095902/rajvi-diamonds/craftsmanship-step-2-facet-planning.jpg"
                   alt="Mathematical facet planning and geometric layout"
                   fill
                   className="object-cover object-center transition-transform duration-500 group-hover:scale-105"

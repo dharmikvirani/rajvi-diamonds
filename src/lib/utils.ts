@@ -62,6 +62,103 @@ export function generateWhatsAppUrl(options: {
   return `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
 }
 
+export interface ParsedVideoSource {
+  type: 'iframe' | 'video';
+  src: string;
+}
+
+/**
+ * Adds Cloudinary `ac_none` audio-stripping transformation to `/video/upload/` URLs.
+ */
+export function stripCloudinaryVideoAudio(rawUrl: string): string {
+  const url = (rawUrl || '').trim();
+  if (!url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) {
+    return url;
+  }
+  if (url.includes('/video/upload/ac_none')) {
+    return url;
+  }
+  return url.replace('/video/upload/', '/video/upload/ac_none/');
+}
+
+/**
+ * Normalizes YouTube, Vimeo, external 360° viewers, or direct video (Cloudinary/MP4/WebM) URLs for embedded playback.
+ */
+export function parseVideoUrl(rawUrl: string, options?: { mute?: boolean }): ParsedVideoSource {
+  const url = (rawUrl || '').trim();
+  if (!url) return { type: 'video', src: '' };
+  const shouldMute = options?.mute !== false;
+
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+
+    // YouTube watch / shorts / embed / youtu.be
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.split('/').filter(Boolean)[0];
+      if (id) {
+        return {
+          type: 'iframe',
+          src: `https://www.youtube.com/embed/${id}?rel=0${shouldMute ? '&mute=1' : ''}`,
+        };
+      }
+    }
+
+    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+      let id = parsed.searchParams.get('v');
+      if (!id) {
+        const parts = parsed.pathname.split('/').filter(Boolean);
+        if (parts[0] === 'shorts' || parts[0] === 'embed' || parts[0] === 'live') {
+          id = parts[1] || null;
+        }
+      }
+      if (id) {
+        return {
+          type: 'iframe',
+          src: `https://www.youtube.com/embed/${id}?rel=0${shouldMute ? '&mute=1' : ''}`,
+        };
+      }
+    }
+
+    // Vimeo standard / player URLs
+    if (host === 'vimeo.com') {
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      const id = parts.find((p) => /^\d+$/.test(p));
+      if (id) {
+        return {
+          type: 'iframe',
+          src: `https://player.vimeo.com/video/${id}${shouldMute ? '?muted=1' : ''}`,
+        };
+      }
+    }
+
+    if (host === 'player.vimeo.com') {
+      const sep = parsed.search ? '&' : '?';
+      return {
+        type: 'iframe',
+        src: shouldMute && !parsed.searchParams.has('muted') ? `${url}${sep}muted=1` : url,
+      };
+    }
+
+    // Dedicated external 360° diamond viewers (iframe) when URL is not a direct video file
+    const lowerPath = parsed.pathname.toLowerCase();
+    const isDirectVideoFile = /\.(mp4|webm|mov|m4v|ogg)$/i.test(lowerPath);
+    if (
+      !isDirectVideoFile &&
+      (host.includes('v360') || host.includes('loupe360') || host.includes('gem360') || lowerPath.includes('vision360'))
+    ) {
+      return { type: 'iframe', src: url };
+    }
+  } catch {
+    // Fall through to direct <video> playback for relative or unparsed URLs
+  }
+
+  return {
+    type: 'video',
+    src: shouldMute ? stripCloudinaryVideoAudio(url) : url,
+  };
+}
+
 /**
  * Format ISO date for display
  */

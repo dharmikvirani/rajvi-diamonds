@@ -26,6 +26,7 @@ interface DiamondDetailClientProps {
   relatedDiamonds: Diamond[];
   settings: SiteSettings;
   siteUrl: string;
+  initialMedia?: 'image' | 'spin360' | 'video';
 }
 
 export default function DiamondDetailClient({
@@ -33,6 +34,7 @@ export default function DiamondDetailClient({
   relatedDiamonds,
   settings,
   siteUrl,
+  initialMedia = 'image',
 }: DiamondDetailClientProps) {
   // Available sizes - only preselect if exactly ONE size is recorded to avoid misleading defaults
   const availableSizesList = (diamond.sizes || []).filter((s) => s.is_available);
@@ -104,7 +106,10 @@ export default function DiamondDetailClient({
           <DiamondGallery
             images={diamond.images}
             diamondName={diamond.name}
+            spin360Url={diamond.spin_360_url}
             videoUrl={diamond.video_url}
+            videos={diamond.video_urls}
+            initialMedia={initialMedia}
           />
         </div>
 

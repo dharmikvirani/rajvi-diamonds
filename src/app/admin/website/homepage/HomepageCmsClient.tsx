@@ -211,6 +211,8 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
     switch (key) {
       case 'hero':
         return '1. Hero Showcase Section';
+      case 'cut_categories':
+        return 'Cut Categories Showcase';
       case 'featured_cuts':
         return '2. Featured Diamond Collections';
       case 'why_choose_us':

@@ -36,6 +36,14 @@ export interface Category {
   updated_at: string;
 }
 
+export interface DiamondVideo {
+  id: string;
+  url: string;
+  title?: string;
+  public_id?: string | null;
+  display_order: number;
+}
+
 export interface DiamondSpecifications {
   cut_grade?: string;
   symmetry?: string;
@@ -51,6 +59,8 @@ export interface DiamondSpecifications {
   available_clarities?: string[];
   availability_status?: string;
   video_url?: string | null;
+  video_urls?: DiamondVideo[];
+  spin_360_url?: string | null;
   custom_attributes?: Record<string, string>;
   [key: string]: any;
 }
@@ -112,6 +122,8 @@ export interface Diamond {
   available_clarities?: string[];
   availability_status?: 'Available' | 'Made to Order' | 'Available on Inquiry';
   video_url?: string | null;
+  video_urls?: DiamondVideo[];
+  spin_360_url?: string | null;
   specifications: DiamondSpecifications;
   is_featured: boolean;
   is_active: boolean;

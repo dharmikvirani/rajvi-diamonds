@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { ArrowUpRight, Sparkles, CheckCircle2, Clock } from 'lucide-react';
 import { Diamond } from '@/lib/types';
 import { formatSizeMm } from '@/lib/utils';
+import DiamondVideoModalButton from './DiamondVideoModalButton';
 
 interface DiamondCardProps {
   diamond: Diamond;
@@ -73,6 +74,13 @@ export default function DiamondCard({ diamond, theme = 'light' }: DiamondCardPro
         : `${clarities[0]} – ${clarities[clarities.length - 1]}`;
   }
 
+  const showcaseVideos =
+    diamond.video_urls && diamond.video_urls.length > 0
+      ? diamond.video_urls
+      : diamond.video_url
+      ? [{ id: 'vid-1', url: diamond.video_url, title: 'Showcase Video', display_order: 1 }]
+      : [];
+
   const availability = diamond.availability_status || (availableSizes.length > 0 ? 'Available' : 'Made to Order');
   const isAvailableNow = availability === 'Available';
 
@@ -87,74 +95,98 @@ export default function DiamondCard({ diamond, theme = 'light' }: DiamondCardPro
       }`}
     >
       {/* Image Container with Luxury Dual-Image Hover */}
-      <a
-        href={`/collections/${diamond.slug}`}
-        className="relative aspect-square w-full overflow-hidden bg-rajvi-charcoal/5 block"
-        aria-label={`View ${diamond.name} fancy cut details`}
-      >
-        {/* Primary View */}
-        <Image
-          src={primaryImage.image_url}
-          alt={primaryImage.alt_text || diamond.name}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className={`object-cover object-center transition-all duration-700 ${
-            secondaryImage
-              ? 'group-hover:opacity-0 group-hover:scale-105'
-              : 'group-hover:scale-105'
-          }`}
-        />
-
-        {/* Secondary View on Hover (if available) */}
-        {secondaryImage && (
+      <div className="relative aspect-square w-full overflow-hidden bg-rajvi-charcoal/5">
+        <a
+          href={`/collections/${diamond.slug}`}
+          className="relative w-full h-full block"
+          aria-label={`View ${diamond.name} fancy cut details`}
+        >
+          {/* Primary View */}
           <Image
-            src={secondaryImage.image_url}
-            alt={secondaryImage.alt_text || `${diamond.name} Perspective`}
+            src={primaryImage.image_url}
+            alt={primaryImage.alt_text || diamond.name}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover object-center absolute inset-0 opacity-0 group-hover:opacity-100 transition-all duration-700 group-hover:scale-105"
+            className={`object-cover object-center transition-all duration-700 ${
+              secondaryImage
+                ? 'group-hover:opacity-0 group-hover:scale-105'
+                : 'group-hover:scale-105'
+            }`}
           />
-        )}
 
-        {/* Subtle Luxury Gradient Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-300" />
-
-        {/* Featured Badge */}
-        {diamond.is_featured && (
-          <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] uppercase tracking-wider font-semibold bg-rajvi-black/85 backdrop-blur-sm text-rajvi-goldLight border border-rajvi-gold/30 rounded-sm shadow-sm">
-            <Sparkles className="w-3 h-3 text-rajvi-gold" />
-            <span>Featured Cut</span>
-          </span>
-        )}
-
-        {/* Availability Badge */}
-        <span
-          className={`absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase font-semibold rounded-sm backdrop-blur-sm shadow-sm ${
-            isAvailableNow
-              ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/40'
-              : 'bg-black/75 text-amber-200 border border-amber-500/30'
-          }`}
-        >
-          {isAvailableNow ? (
-            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-          ) : (
-            <Clock className="w-3 h-3 text-amber-400" />
+          {/* Secondary View on Hover (if available) */}
+          {secondaryImage && (
+            <Image
+              src={secondaryImage.image_url}
+              alt={secondaryImage.alt_text || `${diamond.name} Perspective`}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover object-center absolute inset-0 opacity-0 group-hover:opacity-100 transition-all duration-700 group-hover:scale-105"
+            />
           )}
-          <span>{availability}</span>
-        </span>
 
-        {/* Shape Tag */}
-        <span className="absolute bottom-3 left-3 px-2 py-0.5 text-[10px] tracking-wider uppercase bg-white/90 text-rajvi-charcoal font-medium rounded-sm backdrop-blur-sm shadow-sm">
-          {diamond.shape}
-        </span>
+          {/* Subtle Luxury Gradient Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-300" />
 
-        {/* Multiple Color & Clarity Badge */}
-        {(colorText || clarityText) && (
-          <span className="absolute bottom-3 right-3 px-2.5 py-0.5 text-[10px] tracking-wider uppercase bg-black/85 text-rajvi-goldLight font-medium rounded-sm backdrop-blur-sm border border-rajvi-gold/30 shadow-sm">
-            {[colorText, clarityText].filter(Boolean).join(' • ')}
+          {/* Availability Badge */}
+          <span
+            className={`absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase font-semibold rounded-sm backdrop-blur-sm shadow-sm ${
+              isAvailableNow
+                ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/40'
+                : 'bg-black/75 text-amber-200 border border-amber-500/30'
+            }`}
+          >
+            {isAvailableNow ? (
+              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+            ) : (
+              <Clock className="w-3 h-3 text-amber-400" />
+            )}
+            <span>{availability}</span>
           </span>
+
+          {/* Shape Tag */}
+          <span className="absolute bottom-3 left-3 px-2 py-0.5 text-[10px] tracking-wider uppercase bg-white/90 text-rajvi-charcoal font-medium rounded-sm backdrop-blur-sm shadow-sm">
+            {diamond.shape}
+          </span>
+
+          {/* Multiple Color & Clarity Badge */}
+          {(colorText || clarityText) && (
+            <span className="absolute bottom-3 right-3 px-2.5 py-0.5 text-[10px] tracking-wider uppercase bg-black/85 text-rajvi-goldLight font-medium rounded-sm backdrop-blur-sm border border-rajvi-gold/30 shadow-sm">
+              {[colorText, clarityText].filter(Boolean).join(' • ')}
+            </span>
+          )}
+        </a>
+
+        {/* Top Left Badges: Featured Cut + Separate 360° & Multi-Video Previews */}
+        {(diamond.is_featured || diamond.spin_360_url || showcaseVideos.length > 0) && (
+          <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5">
+            {diamond.is_featured && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] uppercase tracking-wider font-semibold bg-rajvi-black/85 backdrop-blur-sm text-rajvi-goldLight border border-rajvi-gold/30 rounded-sm shadow-sm pointer-events-none">
+                <Sparkles className="w-3 h-3 text-rajvi-gold" />
+                <span>Featured Cut</span>
+              </span>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {diamond.spin_360_url && (
+                <DiamondVideoModalButton
+                  mediaUrl={diamond.spin_360_url}
+                  diamondName={diamond.name}
+                  diamondSlug={diamond.slug}
+                  mode="spin360"
+                />
+              )}
+              {showcaseVideos.length > 0 && (
+                <DiamondVideoModalButton
+                  videos={showcaseVideos}
+                  diamondName={diamond.name}
+                  diamondSlug={diamond.slug}
+                  mode="video"
+                />
+              )}
+            </div>
+          </div>
         )}
-      </a>
+      </div>
 
       {/* Card Details */}
       <div className="p-6 flex flex-col flex-grow justify-between">

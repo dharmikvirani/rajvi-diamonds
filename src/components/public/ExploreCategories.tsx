@@ -6,9 +6,18 @@ import { Category } from '@/lib/types';
 interface ExploreCategoriesProps {
   categories: Category[];
   theme?: 'light' | 'dark';
+  title?: string;
+  subtitle?: string;
+  badge?: string;
 }
 
-export default function ExploreCategories({ categories, theme = 'dark' }: ExploreCategoriesProps) {
+export default function ExploreCategories({
+  categories,
+  theme = 'dark',
+  title = 'Explore Fancy Cut Families',
+  subtitle = 'Categorized by geometric discipline, historical inspiration, and optical character.',
+  badge = 'Cut Categories',
+}: ExploreCategoriesProps) {
   if (!categories || categories.length === 0) return null;
 
   const isDark = theme === 'dark';
@@ -24,21 +33,21 @@ export default function ExploreCategories({ categories, theme = 'dark' }: Explor
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-16">
           <span className="text-xs uppercase tracking-[0.25em] text-rajvi-gold font-semibold block mb-3">
-            Catalogue Overview
+            {badge}
           </span>
           <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-normal tracking-tight">
-            Explore Fancy Cut Families
+            {title}
           </h2>
           <p
             className={`mt-4 text-sm sm:text-base font-light ${
               isDark ? 'text-white/70' : 'text-rajvi-textMuted'
             }`}
           >
-            Categorized by geometric discipline, historical inspiration, and optical character.
+            {subtitle}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
           {categories.map((cat) => (
             <a
               key={cat.id}

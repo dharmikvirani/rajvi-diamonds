@@ -18,6 +18,9 @@ interface DiamondDetailPageProps {
   params: {
     slug: string;
   };
+  searchParams?: {
+    view?: string;
+  };
 }
 
 export const dynamic = 'force-dynamic';
@@ -69,7 +72,7 @@ export async function generateMetadata({ params }: DiamondDetailPageProps): Prom
   };
 }
 
-export default async function DiamondDetailPage({ params }: DiamondDetailPageProps) {
+export default async function DiamondDetailPage({ params, searchParams }: DiamondDetailPageProps) {
   const [
     settings,
     diamond,
@@ -148,6 +151,13 @@ export default async function DiamondDetailPage({ params }: DiamondDetailPagePro
           relatedDiamonds={relatedDiamonds}
           settings={settings}
           siteUrl={siteUrl}
+          initialMedia={
+            searchParams?.view === '360'
+              ? 'spin360'
+              : searchParams?.view === 'video'
+              ? 'video'
+              : 'image'
+          }
         />
       </main>
 

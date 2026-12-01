@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Category, Diamond, DiamondColorOption, DiamondClarityOption, DiamondImage, DiamondSize } from '@/lib/types';
+import { Category, Diamond, DiamondColorOption, DiamondClarityOption, DiamondImage, DiamondSize, DiamondVideo } from '@/lib/types';
 import { initialDiamondColors, initialDiamondClarities } from '@/lib/seedData';
 import {
   Save,
@@ -20,9 +20,12 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  RotateCw,
+  Video,
 } from 'lucide-react';
-import { formatSizeMm } from '@/lib/utils';
+import { formatSizeMm, stripCloudinaryVideoAudio } from '@/lib/utils';
 import { useToast } from '@/components/admin/AdminToast';
+import DiamondVideoPlayer from '@/components/public/DiamondVideoPlayer';
 
 interface DiamondEditorFormProps {
   initialDiamond?: Diamond | null;
@@ -79,7 +82,24 @@ export default function DiamondEditorForm({
     'Available' | 'Made to Order' | 'Available on Inquiry'
   >(initialDiamond?.availability_status || 'Available');
 
-  const [videoUrl, setVideoUrl] = useState<string>(initialDiamond?.video_url || '');
+  const initialVideoList: DiamondVideo[] =
+    initialDiamond?.video_urls && initialDiamond.video_urls.length > 0
+      ? initialDiamond.video_urls
+      : initialDiamond?.video_url
+      ? [
+          {
+            id: 'vid-1',
+            url: initialDiamond.video_url,
+            title: 'Showcase Video',
+            display_order: 1,
+          },
+        ]
+      : [];
+
+  const [videos, setVideos] = useState<DiamondVideo[]>(initialVideoList);
+  const [newVideoUrl, setNewVideoUrl] = useState('');
+  const [newVideoTitle, setNewVideoTitle] = useState('');
+  const [spin360Url, setSpin360Url] = useState<string>(initialDiamond?.spin_360_url || '');
 
   const [colorsList, setColorsList] = useState<DiamondColorOption[]>(
     availableColors && availableColors.length > 0 ? availableColors : initialDiamondColors
@@ -117,6 +137,10 @@ export default function DiamondEditorForm({
   const [newImageAlt, setNewImageAlt] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoUploadProgress, setVideoUploadProgress] = useState<string | null>(null);
+  const [uploadingSpin360, setUploadingSpin360] = useState(false);
+  const [spin360UploadProgress, setSpin360UploadProgress] = useState<string | null>(null);
 
   // Sizes state
   const [sizes, setSizes] = useState<DiamondSize[]>(initialDiamond?.sizes || []);
@@ -209,6 +233,159 @@ export default function DiamondEditorForm({
       setUploadProgress(null);
       if (e.target) e.target.value = '';
     }
+  };
+
+  // Shared signed direct-to-Cloudinary upload helper for 360° spins and silent showcase videos
+  const uploadDirectCloudinaryMedia = async (
+    file: File,
+    mediaKind: 'video' | 'spin360',
+    onProgress: (label: string) => void
+  ): Promise<string> => {
+    const signRes = await fetch(`/api/upload?mediaKind=${mediaKind}`);
+    const signData = await signRes.json();
+    if (!signRes.ok || !signData.success) {
+      throw new Error(signData.error || 'Failed to authorize media upload');
+    }
+
+    const cFormData = new FormData();
+    cFormData.append('file', file);
+    cFormData.append('folder', signData.folder);
+    cFormData.append('api_key', signData.apiKey);
+    cFormData.append('timestamp', signData.timestamp);
+    cFormData.append('signature', signData.signature);
+
+    const rawSecureUrl = await new Promise<string>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', signData.uploadUrl);
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable) {
+          const pct = Math.round((evt.loaded / evt.total) * 100);
+          onProgress(`Uploading... ${pct}%`);
+        }
+      };
+      xhr.onload = () => {
+        try {
+          const parsed = JSON.parse(xhr.responseText || '{}');
+          if (xhr.status >= 200 && xhr.status < 300 && parsed.secure_url) {
+            resolve(parsed.secure_url);
+          } else {
+            reject(new Error(parsed.error?.message || 'Cloudinary upload failed'));
+          }
+        } catch {
+          reject(new Error('Invalid response from upload server'));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Network error during media upload'));
+      xhr.send(cFormData);
+    });
+
+    // Always strip audio track via Cloudinary `ac_none` transformation
+    return stripCloudinaryVideoAudio(rawSecureUrl);
+  };
+
+  // Handle separate 360° Spin (single) or Showcase Videos (single or batch multi-video) upload
+  const handleMediaFileUpload = async (
+    mediaKind: 'video' | 'spin360',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const files = Array.from(fileList);
+    const isSpin = mediaKind === 'spin360';
+    const setBusy = isSpin ? setUploadingSpin360 : setUploadingVideo;
+    const setProgress = isSpin ? setSpin360UploadProgress : setVideoUploadProgress;
+
+    for (const file of files) {
+      if (!file.type.startsWith('video/')) {
+        showToast(`"${file.name}" is not a valid video file (MP4, WebM, or MOV).`, 'error');
+        if (e.target) e.target.value = '';
+        return;
+      }
+      if (file.size > 100 * 1024 * 1024) {
+        showToast(`"${file.name}" exceeds 100MB upload limit.`, 'error');
+        if (e.target) e.target.value = '';
+        return;
+      }
+    }
+
+    setBusy(true);
+    setProgress('Preparing upload...');
+    try {
+      if (isSpin) {
+        const finalUrl = await uploadDirectCloudinaryMedia(files[0], 'spin360', setProgress);
+        setSpin360Url(finalUrl);
+        showToast('360° spin uploaded (silent). Remember to save changes.', 'success');
+      } else {
+        const uploadedVideos: DiamondVideo[] = [];
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const finalUrl = await uploadDirectCloudinaryMedia(file, 'video', (label) => {
+            setProgress(files.length > 1 ? `Video ${i + 1}/${files.length}: ${label}` : label);
+          });
+          uploadedVideos.push({
+            id: `vid-${Date.now()}-${i}`,
+            url: finalUrl,
+            title: `Video ${videos.length + i + 1}`,
+            display_order: videos.length + i + 1,
+          });
+        }
+        setVideos((prev) => [...prev, ...uploadedVideos]);
+        showToast(
+          `Uploaded ${uploadedVideos.length} video${uploadedVideos.length > 1 ? 's' : ''} with audio removed. Remember to save changes.`,
+          'success'
+        );
+      }
+    } catch (err: any) {
+      showToast(err.message || 'Upload failed', 'error');
+    } finally {
+      setBusy(false);
+      setProgress(null);
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleAddVideoUrl = () => {
+    const trimmed = newVideoUrl.trim();
+    if (!trimmed) return;
+    const normalizedUrl = stripCloudinaryVideoAudio(trimmed);
+    setVideos((prev) => [
+      ...prev,
+      {
+        id: `vid-${Date.now()}`,
+        url: normalizedUrl,
+        title: newVideoTitle.trim() || `Video ${prev.length + 1}`,
+        display_order: prev.length + 1,
+      },
+    ]);
+    setNewVideoUrl('');
+    setNewVideoTitle('');
+    showToast('Video URL added to list.', 'info');
+  };
+
+  const handleMoveVideo = (fromIdx: number, direction: 'left' | 'right') => {
+    const toIdx = direction === 'left' ? fromIdx - 1 : fromIdx + 1;
+    if (toIdx < 0 || toIdx >= videos.length) return;
+    setVideos((prev) => {
+      const updated = [...prev];
+      const temp = updated[fromIdx];
+      updated[fromIdx] = updated[toIdx];
+      updated[toIdx] = temp;
+      return updated.map((v, idx) => ({ ...v, display_order: idx + 1 }));
+    });
+  };
+
+  const handleUpdateVideoTitle = (idx: number, title: string) => {
+    setVideos((prev) => prev.map((v, i) => (i === idx ? { ...v, title } : v)));
+  };
+
+  const handleDeleteVideo = (idx: number) => {
+    setVideos((prev) =>
+      prev
+        .filter((_, i) => i !== idx)
+        .map((v, i) => ({ ...v, display_order: i + 1 }))
+    );
+    showToast('Video removed from list.', 'info');
   };
 
   // Direct Replace single image file
@@ -432,6 +609,16 @@ export default function DiamondEditorForm({
     setIsSubmitting(true);
 
     try {
+      const cleanedVideos: DiamondVideo[] = videos
+        .filter((v) => v.url && v.url.trim() !== '')
+        .map((v, idx) => ({
+          ...v,
+          url: stripCloudinaryVideoAudio(v.url.trim()),
+          title: (v.title || '').trim() || `Video ${idx + 1}`,
+          display_order: idx + 1,
+        }));
+      const primaryVideoUrl = cleanedVideos[0]?.url || null;
+
       const payload: Partial<Diamond> = {
         ...formData,
         color: selectedColors[0] || (formData.color ? formData.color.trim() : null),
@@ -439,13 +626,17 @@ export default function DiamondEditorForm({
         available_colors: selectedColors,
         available_clarities: selectedClarities,
         availability_status: availabilityStatus,
-        video_url: videoUrl.trim() || null,
+        video_url: primaryVideoUrl,
+        video_urls: cleanedVideos,
+        spin_360_url: spin360Url.trim() ? stripCloudinaryVideoAudio(spin360Url.trim()) : null,
         specifications: {
           ...specs,
           available_colors: selectedColors,
           available_clarities: selectedClarities,
           availability_status: availabilityStatus,
-          video_url: videoUrl.trim() || null,
+          video_url: primaryVideoUrl,
+          video_urls: cleanedVideos,
+          spin_360_url: spin360Url.trim() ? stripCloudinaryVideoAudio(spin360Url.trim()) : null,
           facet_count: specs.facet_count ? parseInt(specs.facet_count) : undefined,
         },
         images,
@@ -611,18 +802,190 @@ export default function DiamondEditorForm({
                 </select>
               </div>
 
-              {/* Video URL */}
-              <div>
-                <label className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5">
-                  Diamond 360° Spin Video URL (Optional)
-                </label>
-                <input
-                  type="url"
-                  placeholder="e.g. Cloudinary video or YouTube/Vimeo link"
-                  value={videoUrl}
-                  onChange={(e) => setVideoUrl(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[13px] font-sans text-rajvi-offWhite placeholder:text-rajvi-offWhite/40 focus:outline-none focus:border-rajvi-gold transition-colors"
-                />
+              {/* Separate 360° Spin Upload & Showcase Video Upload (No Audio) */}
+              <div className="sm:col-span-2 pt-3 border-t border-rajvi-borderDark/40 grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {/* 1. 360° Spin Upload */}
+                <div className="p-4 rounded-sm bg-[#151411] border border-rajvi-borderDark/80 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-1.5 text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/90 font-semibold">
+                      <RotateCw className="w-3.5 h-3.5 text-rajvi-gold" />
+                      <span>360° Spin View (Separate)</span>
+                    </label>
+                    {spin360Url.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => setSpin360Url('')}
+                        className="inline-flex items-center gap-1 text-[11px] font-sans text-red-400 hover:text-red-300 transition-colors"
+                      >
+                        <X className="w-3 h-3" />
+                        <span>Remove 360°</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="url"
+                      placeholder="360° spin video URL or V360/Loupe360 link"
+                      value={spin360Url}
+                      onChange={(e) => setSpin360Url(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[13px] font-sans text-rajvi-offWhite placeholder:text-rajvi-offWhite/40 focus:outline-none focus:border-rajvi-gold transition-colors"
+                    />
+
+                    <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#1F1E1A] border border-rajvi-borderDark hover:border-rajvi-gold rounded-sm text-[12px] font-sans text-rajvi-gold font-semibold transition-colors shrink-0">
+                      {uploadingSpin360 ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      <span>{uploadingSpin360 ? spin360UploadProgress || 'Uploading...' : 'Upload 360°'}</span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime,video/*"
+                        disabled={uploadingSpin360}
+                        onChange={(e) => handleMediaFileUpload('spin360', e)}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  <p className="text-[11px] font-sans text-rajvi-offWhite/55">
+                    Dedicated 360° rotation loop (MP4/WebM/MOV or 360° viewer link). Shown under the <strong>360° View</strong> tab.
+                  </p>
+
+                  {spin360Url.trim() && (
+                    <div className="mt-2 aspect-video rounded-sm overflow-hidden border border-rajvi-borderDark bg-black">
+                      <DiamondVideoPlayer
+                        videoUrl={spin360Url}
+                        title={`${formData.name || 'Diamond'} 360° Spin Preview`}
+                        autoPlay={false}
+                        className="w-full h-full"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Multi-Video List Upload (Strictly No Audio) */}
+                <div className="p-4 rounded-sm bg-[#151411] border border-rajvi-borderDark/80 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-1.5 text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/90 font-semibold">
+                      <Video className="w-3.5 h-3.5 text-rajvi-gold" />
+                      <span>Showcase Videos ({videos.length} • No Audio)</span>
+                    </label>
+                    <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#1F1E1A] border border-rajvi-borderDark hover:border-rajvi-gold rounded-sm text-[11px] font-sans text-rajvi-gold font-semibold transition-colors shrink-0">
+                      {uploadingVideo ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {uploadingVideo ? videoUploadProgress || 'Uploading...' : 'Upload Videos (Batch)'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime,video/*"
+                        multiple
+                        disabled={uploadingVideo}
+                        onChange={(e) => handleMediaFileUpload('video', e)}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Add Video by URL */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <input
+                      type="url"
+                      placeholder="Paste MP4, Cloudinary, YouTube, or Vimeo link"
+                      value={newVideoUrl}
+                      onChange={(e) => setNewVideoUrl(e.target.value)}
+                      className="sm:col-span-6 px-3 py-2 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[12px] font-sans text-rajvi-offWhite placeholder:text-rajvi-offWhite/40 focus:outline-none focus:border-rajvi-gold transition-colors"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Label (e.g. Hand View)"
+                      value={newVideoTitle}
+                      onChange={(e) => setNewVideoTitle(e.target.value)}
+                      className="sm:col-span-4 px-3 py-2 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[12px] font-sans text-rajvi-offWhite placeholder:text-rajvi-offWhite/40 focus:outline-none focus:border-rajvi-gold transition-colors"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddVideoUrl}
+                      className="sm:col-span-2 py-2 px-3 bg-[#1F1E1A] hover:bg-rajvi-gold hover:text-black border border-rajvi-borderDark hover:border-rajvi-gold text-rajvi-gold text-[11px] font-sans uppercase tracking-wider font-semibold rounded-sm transition-colors"
+                    >
+                      Add
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] font-sans text-rajvi-offWhite/55">
+                    Add unlimited diamond videos per cut (MP4/WebM/MOV up to 100MB each). Audio is automatically stripped & muted.
+                  </p>
+
+                  {/* Multi-Video List Grid */}
+                  {videos.length > 0 && (
+                    <div className="space-y-3 pt-1 max-h-[380px] overflow-y-auto pr-1">
+                      {videos.map((vid, idx) => (
+                        <div
+                          key={vid.id}
+                          className="p-3 rounded-sm bg-[#1B1A16] border border-rajvi-borderDark/90 space-y-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 flex-1 min-w-[160px]">
+                              <span className="px-2 py-0.5 text-[10px] font-mono uppercase bg-rajvi-gold/15 text-rajvi-gold border border-rajvi-gold/30 rounded-sm shrink-0">
+                                {idx === 0 ? 'Primary' : `#${idx + 1}`}
+                              </span>
+                              <input
+                                type="text"
+                                value={vid.title || ''}
+                                placeholder={`Video ${idx + 1}`}
+                                onChange={(e) => handleUpdateVideoTitle(idx, e.target.value)}
+                                className="flex-1 px-2.5 py-1 bg-[#151411] border border-rajvi-borderDark rounded-sm text-[12px] font-sans text-rajvi-offWhite focus:outline-none focus:border-rajvi-gold"
+                              />
+                            </div>
+
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleMoveVideo(idx, 'left')}
+                                disabled={idx === 0}
+                                title="Move up"
+                                className="p-1.5 rounded-sm bg-[#151411] border border-rajvi-borderDark text-rajvi-offWhite/75 hover:text-rajvi-gold disabled:opacity-30 transition-colors"
+                              >
+                                <ChevronLeft className="w-3.5 h-3.5 rotate-90" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveVideo(idx, 'right')}
+                                disabled={idx === videos.length - 1}
+                                title="Move down"
+                                className="p-1.5 rounded-sm bg-[#151411] border border-rajvi-borderDark text-rajvi-offWhite/75 hover:text-rajvi-gold disabled:opacity-30 transition-colors"
+                              >
+                                <ChevronRight className="w-3.5 h-3.5 rotate-90" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteVideo(idx)}
+                                title="Remove video"
+                                className="p-1.5 rounded-sm bg-[#151411] border border-rajvi-borderDark text-red-400 hover:bg-red-950/50 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="aspect-video rounded-sm overflow-hidden border border-rajvi-borderDark bg-black">
+                            <DiamondVideoPlayer
+                              videoUrl={vid.url}
+                              title={vid.title || `${formData.name || 'Diamond'} Video ${idx + 1}`}
+                              autoPlay={false}
+                              className="w-full h-full"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

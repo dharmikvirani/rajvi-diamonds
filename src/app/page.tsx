@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Header from '@/components/public/Header';
 import Footer from '@/components/public/Footer';
 import HeroSection from '@/components/public/HeroSection';
+import ExploreCategories from '@/components/public/ExploreCategories';
 import FeaturedCuts from '@/components/public/FeaturedCuts';
 import WhyChooseUs from '@/components/public/WhyChooseUs';
 import CraftsmanshipSection from '@/components/public/CraftsmanshipSection';
@@ -10,6 +11,7 @@ import BrandStory from '@/components/public/BrandStory';
 import InquiryCTA from '@/components/public/InquiryCTA';
 import WhatsAppButton from '@/components/public/WhatsAppButton';
 import {
+  getCategories,
   getDiamonds,
   getSiteSettings,
   getCmsSections,
@@ -63,6 +65,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   const [
     settings,
+    categories,
     featuredDiamonds,
     cmsSections,
     headerSettings,
@@ -72,6 +75,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     footerNav,
   ] = await Promise.all([
     getSiteSettings(),
+    getCategories(),
     getDiamonds({ featured: true }),
     getCmsSections('home', isPreview),
     getHeaderSettings(),
@@ -80,6 +84,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     getWebsiteNavigation('footer_collections'),
     getWebsiteNavigation('footer_navigation'),
   ]);
+
+  const hasCutCategoriesCms = cmsSections.some((sec) => sec.section_key === 'cut_categories');
 
   return (
     <main className="min-h-screen bg-rajvi-offWhite text-rajvi-textDark flex flex-col selection:bg-rajvi-gold selection:text-white">
@@ -117,16 +123,32 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         switch (sec.section_key) {
           case 'hero':
             return (
-              <HeroSection
+              <React.Fragment key={sec.id}>
+                <HeroSection
+                  heading={sec.title || settings.hero_heading}
+                  subtitle={sec.subtitle || settings.hero_subtitle}
+                  badge={sec.badge}
+                  imageUrl={sec.image_url || settings.hero_image_url}
+                  imageAlt={sec.image_alt}
+                  buttons={sec.buttons}
+                  items={sec.items}
+                  whatsappNumber={settings.whatsapp_number}
+                />
+                {!hasCutCategoriesCms && (
+                  <ExploreCategories categories={categories} theme="light" />
+                )}
+              </React.Fragment>
+            );
+
+          case 'cut_categories':
+            return (
+              <ExploreCategories
                 key={sec.id}
-                heading={sec.title || settings.hero_heading}
-                subtitle={sec.subtitle || settings.hero_subtitle}
+                categories={categories}
+                title={sec.title}
+                subtitle={sec.subtitle}
                 badge={sec.badge}
-                imageUrl={sec.image_url || settings.hero_image_url}
-                imageAlt={sec.image_alt}
-                buttons={sec.buttons}
-                items={sec.items}
-                whatsappNumber={settings.whatsapp_number}
+                theme="light"
               />
             );
 

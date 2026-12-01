@@ -9,6 +9,7 @@ import {
   DiamondClarityOption,
   DiamondImage,
   DiamondSize,
+  DiamondVideo,
   FilterParams,
   Inquiry,
   InquiryStatus,
@@ -196,7 +197,40 @@ export function formatDiamondRow(d: any): Diamond {
     specs.availability_status ||
     (d.sizes && d.sizes.some((s: any) => s.is_available) ? 'Available' : 'Made to Order');
 
-  const videoUrl = d.video_url || specs.video_url || null;
+  const rawVideos: any[] = Array.isArray(d.video_urls)
+    ? d.video_urls
+    : Array.isArray(specs.video_urls)
+    ? specs.video_urls
+    : [];
+
+  const normalizedVideos: DiamondVideo[] = rawVideos
+    .filter((v: any) => v && typeof v.url === 'string' && v.url.trim() !== '')
+    .map((v: any, idx: number) => ({
+      id: v.id || `vid-${idx + 1}`,
+      url: v.url.trim(),
+      title: typeof v.title === 'string' ? v.title.trim() : '',
+      public_id: v.public_id || null,
+      display_order: v.display_order ?? idx + 1,
+    }))
+    .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+
+  const legacyVideoUrl = d.video_url || specs.video_url || null;
+  const videoUrls: DiamondVideo[] =
+    normalizedVideos.length > 0
+      ? normalizedVideos
+      : legacyVideoUrl
+      ? [
+          {
+            id: 'vid-1',
+            url: legacyVideoUrl,
+            title: 'Showcase Video',
+            display_order: 1,
+          },
+        ]
+      : [];
+
+  const videoUrl = videoUrls[0]?.url || legacyVideoUrl || null;
+  const spin360Url = d.spin_360_url || specs.spin_360_url || null;
 
   return {
     ...d,
@@ -204,6 +238,8 @@ export function formatDiamondRow(d: any): Diamond {
     available_clarities: availableClarities,
     availability_status: availabilityStatus,
     video_url: videoUrl,
+    video_urls: videoUrls,
+    spin_360_url: spin360Url,
     specifications: specs,
     images: sortImages(enrichedImages),
     sizes: sortSizes(d.sizes || []),
@@ -546,6 +582,28 @@ export async function saveDiamond(diamondData: Partial<Diamond>): Promise<Diamon
   const supabase = createAdminClient();
   const now = new Date().toISOString();
 
+  const rawSavedVideos = Array.isArray(diamondData.video_urls)
+    ? diamondData.video_urls
+    : Array.isArray(diamondData.specifications?.video_urls)
+    ? diamondData.specifications.video_urls
+    : [];
+
+  const cleanedVideos: DiamondVideo[] = rawSavedVideos
+    .filter((v: any) => v && typeof v.url === 'string' && v.url.trim() !== '')
+    .map((v: any, idx: number) => ({
+      id: v.id || `vid-${Date.now()}-${idx}`,
+      url: v.url.trim(),
+      title: typeof v.title === 'string' ? v.title.trim() : '',
+      public_id: v.public_id || null,
+      display_order: idx + 1,
+    }));
+
+  const primaryVideoUrl =
+    cleanedVideos[0]?.url ||
+    diamondData.video_url ||
+    diamondData.specifications?.video_url ||
+    null;
+
   // Merge specifications with multi-variant options
   const mergedSpecs = {
     ...(diamondData.specifications || {}),
@@ -561,7 +619,9 @@ export async function saveDiamond(diamondData: Partial<Diamond>): Promise<Diamon
       diamondData.availability_status ||
       diamondData.specifications?.availability_status ||
       'Available',
-    video_url: diamondData.video_url || diamondData.specifications?.video_url || null,
+    video_url: primaryVideoUrl,
+    video_urls: cleanedVideos,
+    spin_360_url: diamondData.spin_360_url || diamondData.specifications?.spin_360_url || null,
   };
 
   const primaryColor =
