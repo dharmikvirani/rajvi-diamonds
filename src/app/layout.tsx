@@ -24,7 +24,7 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const [settings, seo] = await Promise.all([getSiteSettings(), getSeoSettings()]);
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rajvidiamonds.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
 
   const defaultTitle = seo.default_title || `${settings.brand_name} | Premium Fancy Cut Diamonds`;
   const defaultDesc = seo.default_description || settings.hero_subtitle || 'Premier fancy diamond manufacturer and supplier showcasing exceptional cuts, rare silhouettes, and artisanal lapidary excellence.';
@@ -103,7 +103,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const settings = await getSiteSettings();
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rajvi-diamonds.vercel.app';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
 
   const organizationSchema = {
     '@context': 'https://schema.org',
