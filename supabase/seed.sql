@@ -97,7 +97,7 @@ VALUES
   ('brand_name', '"Rajvi Diamonds"'::jsonb),
   ('tagline', '"The Art of Extraordinary Diamonds"'::jsonb),
   ('whatsapp_number', '"+919123456789"'::jsonb),
-  ('contact_email', '"inquiry@rajvidiamonds.com"'::jsonb),
+  ('contact_email', '"rajvidiamonds@gmail.com"'::jsonb),
   ('phone_number', '"+919123456789"'::jsonb),
   ('instagram_url', '"https://instagram.com/rajvidiamonds"'::jsonb),
   ('business_address', '"C-108, Vrundavan Nager Soc, Near Gitanjli petrol pump, Varachha Road, Surat, Gujarat"'::jsonb),

@@ -375,7 +375,7 @@ export const initialSiteSettings: SiteSettings = {
   brand_name: 'Rajvi Diamonds',
   tagline: 'The Art of Extraordinary Diamonds',
   whatsapp_number: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '',
-  contact_email: 'inquiry@rajvidiamonds.com',
+  contact_email: 'rajvidiamonds@gmail.com',
   phone_number: '+919123456789',
   instagram_url: 'https://instagram.com/rajvidiamonds',
   business_address: 'C-108, Vrundavan Nager Soc, Near Gitanjli petrol pump, Varachha Road, Surat, Gujarat',
