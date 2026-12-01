@@ -120,7 +120,7 @@ export default async function RootLayout({
     },
     telephone: settings.phone_number || settings.whatsapp_number,
     email: settings.contact_email,
-    sameAs: [settings.instagram_url].filter(Boolean),
+    sameAs: [settings.instagram_url, settings.facebook_url].filter(Boolean),
   };
 
   return (

@@ -447,6 +447,20 @@ export default function SettingsClient({
 
               <div>
                 <label className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5">
+                  Facebook Page URL
+                </label>
+                <input
+                  type="url"
+                  name="facebook_url"
+                  value={settings.facebook_url || ''}
+                  onChange={handleChange}
+                  placeholder="https://www.facebook.com/rajvidiamonds/"
+                  className="w-full px-3.5 py-2.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[13px] font-sans text-rajvi-offWhite focus:outline-none focus:border-rajvi-gold transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5">
                   Bourse / Office Address
                 </label>
                 <textarea

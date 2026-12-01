@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X, ArrowUpRight, ArrowRight } from 'lucide-react';
+import { Menu, X, ArrowUpRight, ArrowRight, Instagram, Facebook } from 'lucide-react';
 import WhatsAppButton from './WhatsAppButton';
 
 interface HeaderProps {
@@ -16,6 +16,8 @@ interface HeaderProps {
   ctaLabel?: string;
   ctaHref?: string;
   showWhatsApp?: boolean;
+  instagramUrl?: string;
+  facebookUrl?: string;
 }
 
 export default function Header({
@@ -28,6 +30,8 @@ export default function Header({
   ctaLabel = 'Enquire Now',
   ctaHref = '/contact',
   showWhatsApp = true,
+  instagramUrl = 'https://www.instagram.com/rajvidiamonds',
+  facebookUrl = 'https://www.facebook.com/rajvidiamonds/',
 }: HeaderProps) {
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -63,6 +67,15 @@ export default function Header({
     ? (logoUrl && !logoUrl.includes('logo-display') ? logoUrl : darkThemeLogo)
     : (logoUrl && !logoUrl.includes('logo-light') ? logoUrl : lightThemeLogo);
 
+  const cleanInstagramUrl = instagramUrl?.trim() || 'https://www.instagram.com/rajvidiamonds';
+  const cleanFacebookUrl = facebookUrl?.trim() || 'https://www.facebook.com/rajvidiamonds/';
+
+  const socialIconClass = `inline-flex items-center justify-center w-8 h-8 rounded-full border transition-all duration-200 hover:scale-105 ${
+    isDark
+      ? 'border-[#2A2722] text-white/80 hover:border-rajvi-gold hover:text-rajvi-gold bg-white/5'
+      : 'border-rajvi-borderLight text-rajvi-textDark hover:border-rajvi-gold hover:text-rajvi-gold bg-rajvi-offWhite/60'
+  }`;
+
   return (
     <header
       className={`sticky top-0 z-50 w-full transition-all duration-300 ${
@@ -75,7 +88,7 @@ export default function Header({
           : 'bg-white/90 backdrop-blur-sm border-b border-rajvi-borderLight/80 py-3 sm:py-3.5'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
         {/* Brand Logo - Preserving exact original proportions & authentic artwork */}
         <a href="/" className="flex items-center gap-3 group shrink-0" aria-label={brandName}>
           <div className="relative h-[56px] sm:h-[64px] md:h-[70px] w-[150px] sm:w-[175px] md:w-[200px] flex items-center justify-start overflow-hidden transition-transform duration-300 group-hover:scale-[1.02]">
@@ -90,8 +103,32 @@ export default function Header({
           </div>
         </a>
 
+        {/* Desktop Social Icons (between Logo and Navigation) */}
+        <div className="hidden md:flex items-center gap-2.5 shrink-0">
+          <a
+            href={cleanInstagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Rajvi Diamonds on Instagram"
+            title="Instagram"
+            className={socialIconClass}
+          >
+            <Instagram className="w-4 h-4" />
+          </a>
+          <a
+            href={cleanFacebookUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Rajvi Diamonds on Facebook"
+            title="Facebook"
+            className={socialIconClass}
+          >
+            <Facebook className="w-4 h-4" />
+          </a>
+        </div>
+
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center space-x-10">
+        <nav className="hidden md:flex items-center space-x-6 lg:space-x-10">
           {navLinks.map((link) => {
             const isActive =
               link.href === '/'
@@ -132,8 +169,28 @@ export default function Header({
           {showWhatsApp && <WhatsAppButton phoneNumber={whatsappNumber} variant="header" />}
         </div>
 
-        {/* Mobile Hamburger Button */}
+        {/* Mobile Social Icons & Hamburger Button */}
         <div className="md:hidden flex items-center gap-2">
+          <a
+            href={cleanInstagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Rajvi Diamonds on Instagram"
+            title="Instagram"
+            className={socialIconClass}
+          >
+            <Instagram className="w-4 h-4" />
+          </a>
+          <a
+            href={cleanFacebookUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Rajvi Diamonds on Facebook"
+            title="Facebook"
+            className={socialIconClass}
+          >
+            <Facebook className="w-4 h-4" />
+          </a>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle menu"

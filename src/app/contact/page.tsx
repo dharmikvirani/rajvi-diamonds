@@ -12,7 +12,7 @@ import {
   getWebsiteNavigation,
   getSeoSettings,
 } from '@/lib/db';
-import { Mail, Phone, MapPin, Instagram, MessageCircle, Clock, ShieldCheck } from 'lucide-react';
+import { Mail, Phone, MapPin, Instagram, Facebook, MessageCircle, Clock, ShieldCheck } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -72,6 +72,8 @@ export default async function ContactPage() {
         ctaLabel={headerSettings.cta_label}
         ctaHref={headerSettings.cta_href}
         showWhatsApp={headerSettings.show_whatsapp}
+        instagramUrl={settings.instagram_url}
+        facebookUrl={settings.facebook_url}
       />
 
       {/* Hero Header (Clean Light Theme with Gold Accent) */}
@@ -195,6 +197,25 @@ export default async function ContactPage() {
                       </span>
                       <a
                         href={settings.instagram_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-rajvi-textDark hover:text-rajvi-gold font-medium"
+                      >
+                        @rajvidiamonds
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                {settings.facebook_url && (
+                  <div className="flex items-start gap-3">
+                    <Facebook className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
+                    <div>
+                      <span className="block text-[10px] uppercase tracking-wider text-rajvi-textMuted font-semibold">
+                        Facebook Page
+                      </span>
+                      <a
+                        href={settings.facebook_url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-rajvi-textDark hover:text-rajvi-gold font-medium"

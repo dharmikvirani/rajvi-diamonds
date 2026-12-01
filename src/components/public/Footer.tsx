@@ -1,6 +1,6 @@
 import React from 'react';
 import Image from 'next/image';
-import { Mail, Phone, MapPin, Instagram, MessageCircle, ShieldCheck } from 'lucide-react';
+import { Mail, Phone, MapPin, Instagram, Facebook, MessageCircle, ShieldCheck } from 'lucide-react';
 import { SiteSettings } from '@/lib/types';
 
 interface FooterProps {
@@ -212,7 +212,7 @@ export default function Footer({
                 </a>
               )}
               <a
-                href={settings.instagram_url || 'https://instagram.com/rajvidiamonds'}
+                href={settings.instagram_url || 'https://www.instagram.com/rajvidiamonds'}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
@@ -220,6 +220,17 @@ export default function Footer({
                 <Instagram className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
                 <span className={isDark ? 'text-white/90' : 'text-rajvi-textDark'}>
                   Instagram @rajvidiamonds
+                </span>
+              </a>
+              <a
+                href={settings.facebook_url || 'https://www.facebook.com/rajvidiamonds/'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
+              >
+                <Facebook className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
+                <span className={isDark ? 'text-white/90' : 'text-rajvi-textDark'}>
+                  Facebook @rajvidiamonds
                 </span>
               </a>
               {settings.business_address && (

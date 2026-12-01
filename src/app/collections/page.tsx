@@ -84,6 +84,8 @@ export default async function CollectionsPage({ searchParams }: CollectionsPageP
         ctaLabel={headerSettings.cta_label}
         ctaHref={headerSettings.cta_href}
         showWhatsApp={headerSettings.show_whatsapp}
+        instagramUrl={settings.instagram_url}
+        facebookUrl={settings.facebook_url}
       />
 
       {/* Catalogue Hero Banner (Clean Light Editorial Theme) */}

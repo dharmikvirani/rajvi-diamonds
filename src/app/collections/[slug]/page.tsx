@@ -142,6 +142,8 @@ export default async function DiamondDetailPage({ params, searchParams }: Diamon
         ctaLabel={headerSettings.cta_label}
         ctaHref={headerSettings.cta_href}
         showWhatsApp={headerSettings.show_whatsapp}
+        instagramUrl={settings.instagram_url}
+        facebookUrl={settings.facebook_url}
       />
 
       {/* Main Detail Client */}
