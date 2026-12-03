@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next';
 import { getAllDiamondsAdmin, getCategories } from '@/lib/db';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rajvidiamonds.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
   const now = new Date();
 
   // Core static routes

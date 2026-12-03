@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from 'next';
-import { Playfair_Display, Inter } from 'next/font/google';
+import { Cormorant_Garamond, Inter } from 'next/font/google';
 import './globals.css';
 import { getSiteSettings, getSeoSettings } from '@/lib/db';
+import { InquiryShortlistProvider } from '@/components/public/InquiryShortlistProvider';
+import InquiryShortlistDrawer from '@/components/public/InquiryShortlistDrawer';
 
-const playfair = Playfair_Display({
+const cormorant = Cormorant_Garamond({
   subsets: ['latin'],
-  variable: '--font-playfair',
+  weight: ['400', '500', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-cormorant',
   display: 'swap',
 });
 
@@ -16,7 +20,7 @@ const inter = Inter({
 });
 
 export const viewport: Viewport = {
-  themeColor: '#FAF8F5',
+  themeColor: '#F7F5F0',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
@@ -124,7 +128,7 @@ export default async function RootLayout({
   };
 
   return (
-    <html lang="en" className={`${playfair.variable} ${inter.variable}`}>
+    <html lang="en" className={`${cormorant.variable} ${inter.variable}`}>
       <head>
         <script
           type="application/ld+json"
@@ -132,7 +136,13 @@ export default async function RootLayout({
         />
       </head>
       <body className="bg-rajvi-offWhite text-rajvi-textDark font-sans antialiased selection:bg-rajvi-gold selection:text-rajvi-black min-h-screen flex flex-col">
-        {children}
+        <InquiryShortlistProvider>
+          {children}
+          <InquiryShortlistDrawer
+            whatsappNumber={settings.whatsapp_number}
+            contactEmail={settings.contact_email}
+          />
+        </InquiryShortlistProvider>
       </body>
     </html>
   );

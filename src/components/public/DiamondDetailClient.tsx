@@ -1,25 +1,30 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Diamond, SiteSettings } from '@/lib/types';
 import DiamondGallery from './DiamondGallery';
 import DiamondSizeSelector from './DiamondSizeSelector';
 import DiamondSpecsTable from './DiamondSpecsTable';
-import ContactForm from './ContactForm';
-import WhatsAppButton from './WhatsAppButton';
 import DiamondCard from './DiamondCard';
 import {
-  ShieldCheck,
-  Sparkles,
   MessageCircle,
+  Mail,
   ArrowLeft,
-  CheckCircle2,
-  Clock,
-  Tag,
-  DollarSign,
-  ChevronDown,
+  BookmarkPlus,
+  BookmarkCheck,
+  Share2,
+  Copy,
+  Check,
+  AlertCircle,
 } from 'lucide-react';
-import { formatSizeMm } from '@/lib/utils';
+import {
+  buildMailtoUrl,
+  buildSingleDiamondInquiryMessage,
+  formatSizeMm,
+  generateWhatsAppUrl,
+} from '@/lib/utils';
+import { useInquiryShortlist } from './InquiryShortlistProvider';
+import { trackAnalyticsEvent } from '@/lib/analytics';
 
 interface DiamondDetailClientProps {
   diamond: Diamond;
@@ -36,12 +41,13 @@ export default function DiamondDetailClient({
   siteUrl,
   initialMedia = 'image',
 }: DiamondDetailClientProps) {
-  // Available sizes - only preselect if exactly ONE size is recorded to avoid misleading defaults
+  const { addItem, openDrawer } = useInquiryShortlist();
+
   const availableSizesList = (diamond.sizes || []).filter((s) => s.is_available);
   const defaultSize = availableSizesList.length === 1 ? availableSizesList[0].size_mm : null;
   const [selectedSizeMm, setSelectedSizeMm] = useState<number | null>(defaultSize);
+  const [customSize, setCustomSize] = useState('');
 
-  // Available colors - only preselect if exactly ONE color exists
   const availableColors =
     diamond.available_colors && diamond.available_colors.length > 0
       ? diamond.available_colors
@@ -51,7 +57,6 @@ export default function DiamondDetailClient({
   const defaultColor = availableColors.length === 1 ? availableColors[0] : '';
   const [selectedColor, setSelectedColor] = useState<string>(defaultColor);
 
-  // Available clarities - only preselect if exactly ONE clarity exists
   const availableClarities =
     diamond.available_clarities && diamond.available_clarities.length > 0
       ? diamond.available_clarities
@@ -61,47 +66,197 @@ export default function DiamondDetailClient({
   const defaultClarity = availableClarities.length === 1 ? availableClarities[0] : '';
   const [selectedClarity, setSelectedClarity] = useState<string>(defaultClarity);
 
+  const [quantity, setQuantity] = useState<string>('1');
+  const [additionalRequirements, setAdditionalRequirements] = useState<string>('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [copiedInquiry, setCopiedInquiry] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
+  const [addedToShortlist, setAddedToShortlist] = useState(false);
+
   const formattedSelectedSize = selectedSizeMm ? formatSizeMm(selectedSizeMm) : null;
   const pageUrl = `${siteUrl}/collections/${diamond.slug}`;
 
-  const availability =
-    diamond.availability_status || (availableSizesList.length > 0 ? 'Available' : 'Made to Order');
-  const isAvailableNow = availability === 'Available';
+  useEffect(() => {
+    trackAnalyticsEvent('product_view', {
+      diamond_name: diamond.name,
+      collection: diamond.category?.name,
+    });
+  }, [diamond.name, diamond.category?.name]);
 
-  // Build dynamic CTA labels accurately without misleading preselected values
-  const configuredSpecsList: string[] = [];
-  if (formattedSelectedSize) configuredSpecsList.push(formattedSelectedSize);
-  if (selectedColor) configuredSpecsList.push(`Color ${selectedColor}`);
-  if (selectedClarity) configuredSpecsList.push(`Clarity ${selectedClarity}`);
+  const validateInputs = (): boolean => {
+    const qtyNum = Number(quantity);
+    if (!quantity.trim() || !Number.isFinite(qtyNum) || qtyNum < 1 || !Number.isInteger(qtyNum)) {
+      setValidationError('Please enter a valid whole-number quantity (minimum 1).');
+      return false;
+    }
+    if (customSize.trim().length > 60) {
+      setValidationError('Custom size description should be 60 characters or fewer.');
+      return false;
+    }
+    setValidationError(null);
+    return true;
+  };
 
-  const dynamicSpecsSummary = configuredSpecsList.length > 0
-    ? configuredSpecsList.join(' • ')
-    : '';
+  const inquiryMessage = useMemo(() => {
+    const qtyNum = Math.max(1, Math.floor(Number(quantity) || 1));
+    return buildSingleDiamondInquiryMessage({
+      diamondName: diamond.name,
+      collectionName: diamond.category?.name,
+      selectedSize: formattedSelectedSize,
+      customSize,
+      color: selectedColor,
+      clarity: selectedClarity,
+      quantity: qtyNum,
+      additionalRequirements,
+      pageUrl,
+    });
+  }, [
+    diamond.name,
+    diamond.category?.name,
+    formattedSelectedSize,
+    customSize,
+    selectedColor,
+    selectedClarity,
+    quantity,
+    additionalRequirements,
+    pageUrl,
+  ]);
 
-  const handleScrollToInquiry = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const el = document.getElementById('inquiry-form-section');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+  const whatsappUrl = useMemo(() => {
+    if (!settings.whatsapp_number) return '';
+    return generateWhatsAppUrl({
+      phoneNumber: settings.whatsapp_number,
+      customMessage: inquiryMessage,
+    });
+  }, [settings.whatsapp_number, inquiryMessage]);
+
+  const emailSubject = `Diamond Inquiry - ${diamond.name}`;
+  const emailUrl = useMemo(() => {
+    return buildMailtoUrl(settings.contact_email, emailSubject, inquiryMessage);
+  }, [settings.contact_email, emailSubject, inquiryMessage]);
+
+  const handleInquiryLinkClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    channel: 'whatsapp' | 'email',
+    source: string
+  ) => {
+    if (!validateInputs()) {
+      e.preventDefault();
+      return;
+    }
+    trackAnalyticsEvent(
+      channel === 'whatsapp' ? 'whatsapp_inquiry_click' : 'email_inquiry_click',
+      {
+        source,
+        diamond_name: diamond.name,
+        collection: diamond.category?.name,
+      }
+    );
+  };
+
+  const handleCopyInquiry = async () => {
+    if (!validateInputs()) return;
+    try {
+      await navigator.clipboard.writeText(inquiryMessage);
+      setCopiedInquiry(true);
+      setTimeout(() => setCopiedInquiry(false), 2500);
+    } catch {
+      // Ignore clipboard failures
     }
   };
 
+  const handleShareProduct = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({
+          title: `${diamond.name} | Rajvi Diamonds`,
+          text: diamond.short_description,
+          url: pageUrl,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(pageUrl);
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 2500);
+    } catch {
+      // Ignore cancelled share
+    }
+  };
+
+  const handleAddToInquiry = () => {
+    if (!validateInputs()) return;
+    const primaryImageUrl =
+      diamond.images.find((i) => i.is_primary)?.image_url ||
+      diamond.images[0]?.image_url ||
+      'https://res.cloudinary.com/b2fsbbzr/image/upload/v1794978442/rose-octagone-cut.png';
+
+    const formattedSizes = availableSizesList
+      .sort((a, b) => a.size_mm - b.size_mm)
+      .map((s) => formatSizeMm(s.size_mm));
+
+    addItem({
+      diamondId: diamond.id,
+      slug: diamond.slug,
+      diamondName: diamond.name,
+      collectionName: diamond.category?.name || '',
+      imageUrl: primaryImageUrl,
+      productUrl: pageUrl,
+      availableSizes: formattedSizes,
+      availableColors,
+      availableClarities,
+      selectedSize: formattedSelectedSize || '',
+      customSize: customSize.trim(),
+      color: selectedColor,
+      clarity: selectedClarity,
+      quantity: Math.max(1, Math.floor(Number(quantity) || 1)),
+      additionalRequirements: additionalRequirements.trim(),
+    });
+
+    setAddedToShortlist(true);
+    setTimeout(() => setAddedToShortlist(false), 3500);
+  };
+
+  const configuredSummaryParts: string[] = [];
+  if (formattedSelectedSize) configuredSummaryParts.push(formattedSelectedSize);
+  if (customSize.trim()) configuredSummaryParts.push(`Custom: ${customSize.trim()}`);
+  if (selectedColor) configuredSummaryParts.push(`Color ${selectedColor}`);
+  if (selectedClarity) configuredSummaryParts.push(`Clarity ${selectedClarity}`);
+  const dynamicSpecsSummary = configuredSummaryParts.join(' • ');
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
-      {/* Back link */}
-      <div className="mb-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14">
+      {/* Top Breadcrumb & Share Row */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <a
           href="/collections"
-          className="inline-flex items-center gap-2 text-xs uppercase tracking-wider text-rajvi-textMuted hover:text-rajvi-gold transition-colors font-medium"
+          className="inline-flex items-center gap-2 text-xs uppercase tracking-wider text-[#777777] hover:text-[#111111] transition-colors font-medium"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 text-rajvi-gold" />
           <span>Back to Diamond Catalogue</span>
         </a>
+
+        <button
+          type="button"
+          onClick={handleShareProduct}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs uppercase tracking-wider border border-rajvi-borderLight bg-white hover:border-rajvi-gold text-[#111111] rounded-sm transition-colors"
+        >
+          {copiedShare ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Link Copied</span>
+            </>
+          ) : (
+            <>
+              <Share2 className="w-3.5 h-3.5 text-rajvi-gold" />
+              <span>Share Cut</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Main Showcase Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 mb-20">
-        {/* Left Column: Multi-View Gallery */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 mb-16">
+        {/* Left Column: Gallery */}
         <div className="lg:col-span-7">
           <DiamondGallery
             images={diamond.images}
@@ -113,207 +268,283 @@ export default function DiamondDetailClient({
           />
         </div>
 
-        {/* Right Column: Diamond Specifications & Dynamic Selectors */}
-        <div className="lg:col-span-5 flex flex-col justify-between space-y-8">
+        {/* Right Column: Specifications & Smart Inquiry Builder */}
+        <div className="lg:col-span-5 flex flex-col space-y-6">
           <div>
-            {/* Category & Status Badges */}
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-              <div className="flex items-center gap-2">
-                {diamond.category && (
-                  <span className="text-[11px] uppercase tracking-widest text-rajvi-gold font-semibold">
-                    {diamond.category.name}
-                  </span>
-                )}
-                <span className="text-rajvi-borderDark/40">|</span>
-                <span className="text-[11px] uppercase tracking-widest text-rajvi-textMuted font-medium">
-                  {diamond.shape}
-                </span>
-              </div>
-
-              {/* Dynamic Availability Status Badge */}
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-sm text-[11px] uppercase tracking-wider font-semibold border ${
-                  isAvailableNow
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                    : 'bg-amber-50 text-amber-800 border-amber-300'
-                }`}
-              >
-                {isAvailableNow ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                ) : (
-                  <Clock className="w-3.5 h-3.5 text-amber-600" />
-                )}
-                <span>{availability}</span>
-              </span>
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-rajvi-goldMuted font-semibold mb-2">
+              {diamond.category?.name && <span>{diamond.category.name}</span>}
+              {diamond.category?.name && diamond.shape && (
+                <span aria-hidden="true" className="text-rajvi-borderLight">•</span>
+              )}
+              {diamond.shape && <span className="text-[#777777]">{diamond.shape}</span>}
             </div>
 
-            {/* Diamond Name */}
-            <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-normal text-rajvi-textDark tracking-tight mb-4 leading-tight">
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-[#111111] tracking-tight mb-3 leading-tight">
               {diamond.name}
             </h1>
 
-            {/* Short Tagline / Description */}
-            <p className="text-sm text-rajvi-textMuted leading-relaxed mb-6">
+            <p className="text-sm text-[#777777] leading-relaxed">
               {diamond.short_description}
             </p>
+          </div>
 
-            {/* Workshop Guarantee Badge */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-sm bg-rajvi-offWhite border border-rajvi-borderLight text-rajvi-textDark text-[11px] font-medium mb-6">
-              <ShieldCheck className="w-4 h-4 text-rajvi-gold" />
-              <span>Artisanal Lapidary Cut in Surat, Gujarat • 100% Conflict-Free</span>
-            </div>
+          <div className="space-y-5 pt-5 border-t border-rajvi-borderLight bg-white border p-5 sm:p-6">
+            {/* 1. Calibrated Size Selector */}
+            <DiamondSizeSelector
+              sizes={diamond.sizes}
+              selectedSize={selectedSizeMm}
+              onSelectSize={setSelectedSizeMm}
+            />
 
-            {/* Dynamic Variant Selectors */}
-            <div className="space-y-6 pt-6 border-t border-rajvi-lightGrey mb-8">
-              {/* 1. Size Selector */}
+            {/* 2. Color Selection */}
+            {availableColors.length > 0 && (
               <div>
-                <DiamondSizeSelector
-                  sizes={diamond.sizes}
-                  selectedSize={selectedSizeMm}
-                  onSelectSize={setSelectedSizeMm}
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs uppercase tracking-wider text-[#111111] font-semibold">
+                    Color
+                  </span>
+                  {selectedColor && (
+                    <span className="text-xs text-rajvi-goldMuted font-medium">
+                      {selectedColor}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {availableColors.map((color) => {
+                    const isSelected = selectedColor.toLowerCase() === color.toLowerCase();
+                    return (
+                      <button
+                        key={color}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedColor(isSelected ? '' : color)}
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-sm transition-colors border ${
+                          isSelected
+                            ? 'bg-[#111111] text-rajvi-goldLight border-[#111111]'
+                            : 'bg-[#F7F5F0] text-[#111111] border-rajvi-borderLight hover:border-rajvi-gold'
+                        }`}
+                      >
+                        {color.length <= 2 ? `Color ${color}` : color}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 3. Clarity Selection */}
+            {availableClarities.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs uppercase tracking-wider text-[#111111] font-semibold">
+                    Clarity
+                  </span>
+                  {selectedClarity && (
+                    <span className="text-xs text-rajvi-goldMuted font-medium">
+                      {selectedClarity}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {availableClarities.map((clarity) => {
+                    const isSelected = selectedClarity.toLowerCase() === clarity.toLowerCase();
+                    return (
+                      <button
+                        key={clarity}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedClarity(isSelected ? '' : clarity)}
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-sm transition-colors border ${
+                          isSelected
+                            ? 'bg-[#111111] text-rajvi-goldLight border-[#111111]'
+                            : 'bg-[#F7F5F0] text-[#111111] border-rajvi-borderLight hover:border-rajvi-gold'
+                        }`}
+                      >
+                        {clarity}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 4. Custom Size & Quantity */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-rajvi-lightGrey">
+              <div>
+                <label
+                  htmlFor="detail-custom-size"
+                  className="block text-[11px] uppercase tracking-wider text-[#111111] font-semibold mb-1.5"
+                >
+                  Custom Size (Optional)
+                </label>
+                <input
+                  id="detail-custom-size"
+                  name="custom_size"
+                  type="text"
+                  value={customSize}
+                  onChange={(e) => setCustomSize(e.target.value)}
+                  placeholder="e.g. 5.25 mm"
+                  autoComplete="off"
+                  className="w-full px-3 py-2 text-xs bg-[#F7F5F0] border border-rajvi-borderLight rounded-sm text-[#111111] placeholder:text-[#777777]/70 focus:outline-none focus:border-rajvi-gold"
                 />
               </div>
 
-              {/* 2. Dynamic Color Selection */}
-              {availableColors.length > 0 && (
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs uppercase tracking-wider text-rajvi-textMuted font-semibold">
-                      Select Color Grade
-                    </label>
-                    <span className="text-xs text-rajvi-gold font-medium">
-                      Selected: <strong>{selectedColor || 'None'}</strong>
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {availableColors.map((color) => {
-                      const isSelected = selectedColor.toLowerCase() === color.toLowerCase();
-                      return (
-                        <button
-                          key={color}
-                          type="button"
-                          onClick={() => setSelectedColor(color)}
-                          className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-all border ${
-                            isSelected
-                              ? 'bg-rajvi-black text-rajvi-gold border-rajvi-gold shadow-sm scale-105'
-                              : 'bg-white text-rajvi-textDark border-rajvi-borderLight hover:border-rajvi-gold/60'
-                          }`}
-                        >
-                          {color.length <= 2 ? `Color ${color}` : color}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* 3. Dynamic Clarity / Purity Selection */}
-              {availableClarities.length > 0 && (
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs uppercase tracking-wider text-rajvi-textMuted font-semibold">
-                      Select Clarity / Purity Grade
-                    </label>
-                    <span className="text-xs text-rajvi-gold font-medium">
-                      Selected: <strong>{selectedClarity || 'None'}</strong>
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {availableClarities.map((clarity) => {
-                      const isSelected = selectedClarity.toLowerCase() === clarity.toLowerCase();
-                      return (
-                        <button
-                          key={clarity}
-                          type="button"
-                          onClick={() => setSelectedClarity(clarity)}
-                          className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-all border ${
-                            isSelected
-                              ? 'bg-rajvi-black text-rajvi-gold border-rajvi-gold shadow-sm scale-105'
-                              : 'bg-white text-rajvi-textDark border-rajvi-borderLight hover:border-rajvi-gold/60'
-                          }`}
-                        >
-                          {clarity}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Active Selection Summary Card */}
-              <div className="p-3.5 bg-rajvi-offWhite border border-rajvi-borderLight rounded-sm flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] uppercase tracking-wider text-rajvi-gold font-bold">
-                    {dynamicSpecsSummary ? 'Configured Specification:' : 'Workshop Availability:'}
-                  </span>
-                  <span className="font-semibold text-rajvi-textDark">
-                    {dynamicSpecsSummary || 'Select size, color or clarity above (or submit custom inquiry)'}
-                  </span>
-                </div>
-                {dynamicSpecsSummary && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedSizeMm(null);
-                      setSelectedColor('');
-                      setSelectedClarity('');
-                    }}
-                    className="text-[10px] uppercase tracking-wider text-rajvi-textMuted hover:text-red-600 underline font-medium self-end sm:self-auto transition-colors"
-                  >
-                    Reset
-                  </button>
-                )}
+              <div>
+                <label
+                  htmlFor="detail-quantity"
+                  className="block text-[11px] uppercase tracking-wider text-[#111111] font-semibold mb-1.5"
+                >
+                  Quantity
+                </label>
+                <input
+                  id="detail-quantity"
+                  name="quantity"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={quantity}
+                  onChange={(e) => {
+                    setQuantity(e.target.value);
+                    setValidationError(null);
+                  }}
+                  autoComplete="off"
+                  className="w-full px-3 py-2 text-xs bg-[#F7F5F0] border border-rajvi-borderLight rounded-sm text-[#111111] focus:outline-none focus:border-rajvi-gold"
+                />
               </div>
             </div>
 
-            {/* Primary Action Buttons */}
-            <div className="space-y-3 pt-2">
-              {/* Request Price & Trade Quote Button */}
-              <button
-                type="button"
-                onClick={handleScrollToInquiry}
-                className="w-full inline-flex items-center justify-center gap-2.5 py-4 px-6 bg-rajvi-gold hover:bg-rajvi-goldLight text-rajvi-black font-semibold text-xs uppercase tracking-widest transition-all duration-300 shadow-luxury hover:scale-[1.01]"
+            {/* 5. Optional Additional Requirements */}
+            <div>
+              <label
+                htmlFor="detail-requirements"
+                className="block text-[11px] uppercase tracking-wider text-[#111111] font-semibold mb-1.5"
               >
-                <DollarSign className="w-4 h-4 text-rajvi-black" />
-                <span>
-                  Request Price Quote {dynamicSpecsSummary ? `(${dynamicSpecsSummary})` : `(${diamond.name})`}
-                </span>
-              </button>
-
-              {/* WhatsApp Inquiry Button with Dynamic Prefilled Message */}
-              <WhatsAppButton
-                phoneNumber={settings.whatsapp_number}
-                diamondName={diamond.name}
-                selectedSize={formattedSelectedSize}
-                color={selectedColor}
-                clarity={selectedClarity}
-                pageUrl={pageUrl}
-                variant="outline"
-                className="w-full text-center py-3.5 bg-white border border-rajvi-gold text-rajvi-gold hover:bg-rajvi-gold hover:text-white shadow-sm"
-                label="Direct WhatsApp Inquiry with Master Cutter"
+                Additional Requirements (Optional)
+              </label>
+              <textarea
+                id="detail-requirements"
+                name="additional_requirements"
+                rows={2}
+                value={additionalRequirements}
+                onChange={(e) => setAdditionalRequirements(e.target.value)}
+                placeholder="Matched pair, calibrated parcel tolerance, delivery timeline..."
+                className="w-full px-3 py-2 text-xs bg-[#F7F5F0] border border-rajvi-borderLight rounded-sm text-[#111111] placeholder:text-[#777777]/70 focus:outline-none focus:border-rajvi-gold"
               />
             </div>
-          </div>
 
-          {/* Quick Notice */}
-          <div className="pt-6 border-t border-rajvi-lightGrey text-[11px] text-rajvi-textMuted leading-relaxed">
-            Rajvi Diamonds operates direct lapidary manufacturing in Surat, Gujarat. We supply calibrated parcels, single matched pairs, and bespoke private-label silhouettes to global jewelers.
+            {validationError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-sm"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{validationError}</span>
+              </div>
+            )}
+
+            {/* Primary Inquiry Channels: WhatsApp, Email, Add to Inquiry, Copy Fallback */}
+            <div className="space-y-2.5 pt-2">
+              {whatsappUrl && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => handleInquiryLinkClick(e, 'whatsapp', 'product_detail')}
+                  className="w-full inline-flex items-center justify-center gap-2.5 py-3.5 px-5 bg-[#111111] hover:bg-[#24221E] text-white font-semibold text-xs uppercase tracking-widest rounded-sm transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4 text-[#25D366]" />
+                  <span>WhatsApp Inquiry</span>
+                </a>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <a
+                  href={emailUrl}
+                  onClick={(e) => handleInquiryLinkClick(e, 'email', 'product_detail')}
+                  className="inline-flex items-center justify-center gap-2 py-3 px-4 bg-rajvi-gold hover:bg-rajvi-goldLight text-[#111111] font-semibold text-xs uppercase tracking-wider rounded-sm transition-colors"
+                >
+                  <Mail className="w-4 h-4" />
+                  <span>Email Inquiry</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={handleAddToInquiry}
+                  className="inline-flex items-center justify-center gap-2 py-3 px-4 bg-[#F7F5F0] border border-rajvi-borderLight hover:border-rajvi-gold text-[#111111] font-semibold text-xs uppercase tracking-wider rounded-sm transition-colors"
+                >
+                  {addedToShortlist ? (
+                    <>
+                      <BookmarkCheck className="w-4 h-4 text-rajvi-gold" />
+                      <span>Added to List</span>
+                    </>
+                  ) : (
+                    <>
+                      <BookmarkPlus className="w-4 h-4 text-rajvi-gold" />
+                      <span>Add to Inquiry</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {addedToShortlist && (
+                <div className="flex items-center justify-between p-2.5 bg-[#F7F5F0] border border-rajvi-gold/50 text-xs rounded-sm">
+                  <span className="text-[#111111]">Added to your Inquiry List.</span>
+                  <button
+                    type="button"
+                    onClick={openDrawer}
+                    className="text-rajvi-goldMuted font-semibold underline hover:text-[#111111]"
+                  >
+                    View My Inquiry
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] text-[#777777]">
+                <span>
+                  Email:{' '}
+                  <a
+                    href={`mailto:${settings.contact_email}`}
+                    className="text-[#111111] font-medium hover:text-rajvi-gold underline"
+                  >
+                    {settings.contact_email}
+                  </a>
+                </span>
+
+                <button
+                  type="button"
+                  onClick={handleCopyInquiry}
+                  className="inline-flex items-center gap-1 text-[#111111] hover:text-rajvi-gold font-medium"
+                >
+                  {copiedInquiry ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Inquiry Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-rajvi-gold" />
+                      <span>Copy Inquiry</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Detailed Description Section */}
-      <div className="bg-white border border-rajvi-borderLight rounded-sm p-8 sm:p-12 mb-16 shadow-sm">
-        <h2 className="font-serif text-2xl sm:text-3xl text-rajvi-textDark font-normal mb-6 pb-3 border-b border-rajvi-lightGrey">
-          The Art & Architecture of the {diamond.name} Cut
+      {/* Cut Overview & Detailed Description */}
+      <section className="bg-white border border-rajvi-borderLight p-6 sm:p-10 mb-12">
+        <h2 className="font-serif text-2xl sm:text-3xl text-[#111111] font-normal mb-5 pb-3 border-b border-rajvi-lightGrey">
+          Cut Overview &amp; Facet Architecture
         </h2>
-        <div className="prose max-w-none text-xs sm:text-sm text-rajvi-textDark/85 leading-relaxed space-y-4 whitespace-pre-line font-light">
+        <div className="text-xs sm:text-sm text-[#777777] leading-relaxed space-y-4 whitespace-pre-line">
           {diamond.description}
         </div>
-      </div>
+      </section>
 
-      {/* Dynamic Specifications Table */}
-      <div className="mb-20">
+      {/* Specifications Table */}
+      <section className="mb-16">
         <DiamondSpecsTable
           specifications={diamond.specifications}
           shape={diamond.shape}
@@ -322,94 +553,85 @@ export default function DiamondDetailClient({
           color={selectedColor}
           clarity={selectedClarity}
         />
-      </div>
+      </section>
 
-      {/* Dedicated Inquiry Form Section */}
-      <div id="inquiry-form-section" className="mb-24 scroll-mt-20">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <span className="text-xs uppercase tracking-[0.25em] text-rajvi-gold font-semibold block mb-2">
-            Inquire for {diamond.name}
-          </span>
-          <h2 className="font-serif text-3xl sm:text-4xl text-rajvi-textDark font-normal">
-            Request Diamond Availability & Parcel Pricing
-          </h2>
-          <p className="mt-3 text-xs sm:text-sm text-rajvi-textMuted">
-            {dynamicSpecsSummary
-              ? `You have selected ${dynamicSpecsSummary}. Fill the trade form below or connect via WhatsApp for an immediate quotation.`
-              : 'Specify your requirements below. Our diamond specialists in Surat will respond within 24 business hours.'}
-          </p>
-        </div>
-
-        <div className="max-w-3xl mx-auto">
-          <ContactForm
-            initialDiamondName={diamond.name}
-            initialSize={formattedSelectedSize}
-            initialColor={selectedColor}
-            initialClarity={selectedClarity}
-            initialDiamondId={diamond.id}
-            inquiryTypeDefault="Diamond Availability"
-            whatsappNumber={settings.whatsapp_number}
-          />
-        </div>
-      </div>
-
-      {/* Related Cuts Carousel / Grid */}
+      {/* Related Diamond Cuts (Only rendered when actual catalogue items exist) */}
       {relatedDiamonds.length > 0 && (
-        <div className="pt-16 border-t border-rajvi-borderLight">
-          <div className="flex items-center justify-between mb-10">
+        <section className="pt-14 border-t border-rajvi-borderLight">
+          <div className="flex items-center justify-between mb-8 gap-4">
             <div>
-              <span className="text-xs uppercase tracking-widest text-rajvi-gold font-semibold block mb-1">
-                Explore More
+              <span className="text-[11px] uppercase tracking-[0.22em] text-rajvi-goldMuted font-semibold block mb-1">
+                From Our Catalogue
               </span>
-              <h3 className="font-serif text-2xl sm:text-3xl text-rajvi-textDark font-normal">
-                Complementary Fancy Cuts
-              </h3>
+              <h2 className="font-serif text-2xl sm:text-3xl text-[#111111] font-normal">
+                Related Diamond Cuts
+              </h2>
             </div>
             <a
               href="/collections"
-              className="text-xs uppercase tracking-wider text-rajvi-gold hover:text-rajvi-goldMuted font-semibold"
+              className="text-xs uppercase tracking-wider text-rajvi-goldMuted hover:text-[#111111] font-semibold whitespace-nowrap"
             >
               View All Cuts →
             </a>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-6">
             {relatedDiamonds.map((cut) => (
-              <DiamondCard key={cut.id} diamond={cut} theme="light" />
+              <DiamondCard
+                key={cut.id}
+                diamond={cut}
+                whatsappNumber={settings.whatsapp_number}
+                siteUrl={siteUrl}
+                theme="light"
+              />
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Sticky Mobile Inquiry Action Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-rajvi-borderLight p-3 px-4 shadow-luxury flex items-center justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <p className="font-serif text-sm font-semibold text-rajvi-textDark truncate">
+      {/* Mobile Sticky Inquiry Bar (WhatsApp Inquiry + Email Inquiry only, respects safe-area, no overlap) */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-rajvi-borderLight px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-luxury">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <p className="font-serif text-sm font-medium text-[#111111] truncate">
             {diamond.name}
           </p>
-          <p className="text-[10px] text-rajvi-gold font-medium truncate">
-            {dynamicSpecsSummary || 'Inquire for Availability & Sizing'}
-          </p>
+          {dynamicSpecsSummary && (
+            <p className="text-[10px] text-rajvi-goldMuted font-medium truncate max-w-[55%] text-right">
+              {dynamicSpecsSummary}
+            </p>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={handleScrollToInquiry}
-            className="px-3.5 py-2 bg-rajvi-gold hover:bg-rajvi-goldLight text-rajvi-black font-semibold text-[11px] uppercase tracking-wider rounded-sm transition-all shadow-sm"
+        <div className="grid grid-cols-2 gap-2.5">
+          {whatsappUrl ? (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => handleInquiryLinkClick(e, 'whatsapp', 'mobile_sticky_bar')}
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#111111] text-white text-[11px] uppercase tracking-wider font-semibold rounded-sm"
+            >
+              <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
+              <span>WhatsApp Inquiry</span>
+            </a>
+          ) : (
+            <a
+              href="/contact"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#111111] text-white text-[11px] uppercase tracking-wider font-semibold rounded-sm"
+            >
+              <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
+              <span>WhatsApp Inquiry</span>
+            </a>
+          )}
+
+          <a
+            href={emailUrl}
+            onClick={(e) => handleInquiryLinkClick(e, 'email', 'mobile_sticky_bar')}
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-rajvi-gold text-[#111111] text-[11px] uppercase tracking-wider font-semibold rounded-sm"
           >
-            Quote
-          </button>
-          <WhatsAppButton
-            phoneNumber={settings.whatsapp_number}
-            diamondName={diamond.name}
-            selectedSize={formattedSelectedSize}
-            color={selectedColor}
-            clarity={selectedClarity}
-            pageUrl={pageUrl}
-            variant="outline"
-            className="px-3 py-1.5 bg-white border border-rajvi-gold text-rajvi-gold text-[11px] uppercase tracking-wider font-semibold rounded-sm"
-            label="WhatsApp"
-          />
+            <Mail className="w-4 h-4 shrink-0" />
+            <span>Email Inquiry</span>
+          </a>
         </div>
       </div>
     </div>

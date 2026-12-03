@@ -21,7 +21,7 @@ export const revalidate = 0;
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSeoSettings();
   const pageSeo = seo.page_seo?.['/collections'] || {};
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rajvidiamonds.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
 
   return {
     title: pageSeo.title || 'Fancy Diamond Collections & Cut Catalogue | Rajvi Diamonds',
@@ -71,9 +71,23 @@ export default async function CollectionsPage({ searchParams }: CollectionsPageP
   const activeCategories = categories.length > 0 ? categories : [];
 
   const initialCat = searchParams?.category || 'all';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+      { '@type': 'ListItem', position: 2, name: 'Collections', item: `${siteUrl}/collections` },
+    ],
+  };
 
   return (
     <div className="min-h-screen bg-rajvi-offWhite text-rajvi-textDark flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
       {/* Header */}
       <Header
         whatsappNumber={settings.whatsapp_number}
@@ -109,11 +123,16 @@ export default async function CollectionsPage({ searchParams }: CollectionsPageP
           initialDiamonds={diamonds}
           categories={activeCategories}
           initialCategoryFilter={initialCat}
+          whatsappNumber={settings.whatsapp_number}
+          siteUrl={siteUrl}
         />
       </main>
 
       {/* Bottom Inquiry CTA */}
-      <InquiryCTA whatsappNumber={settings.whatsapp_number} />
+      <InquiryCTA
+        whatsappNumber={settings.whatsapp_number}
+        contactEmail={settings.contact_email}
+      />
 
       {/* Footer */}
       <Footer

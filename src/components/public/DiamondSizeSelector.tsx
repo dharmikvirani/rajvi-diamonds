@@ -42,31 +42,34 @@ export default function DiamondSizeSelector({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <label className="text-xs uppercase tracking-widest font-semibold text-rajvi-textDark">
-          Select Calibrated Size (Millimeters)
-        </label>
+        <span className="text-xs uppercase tracking-wider font-semibold text-[#111111]">
+          Available Sizes (Millimeters)
+        </span>
         {selectedSize && (
           <button
+            type="button"
             onClick={() => onSelectSize(null)}
-            className="text-[11px] text-rajvi-gold hover:underline"
+            className="text-[11px] text-rajvi-goldMuted hover:text-[#111111] underline"
           >
-            Clear Selection
+            Clear Size
           </button>
         )}
       </div>
 
       {/* Interactive Size Pills */}
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap gap-2">
         {availableSizes.map((item) => {
           const isSelected = selectedSize === item.size_mm;
           return (
             <button
               key={item.id}
+              type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelectSize(isSelected ? null : item.size_mm)}
-              className={`px-4 py-2.5 rounded-sm text-xs font-semibold tracking-wider transition-all border flex items-center gap-1.5 ${
+              className={`px-3.5 py-2 rounded-sm text-xs font-semibold tracking-wider transition-colors border flex items-center gap-1.5 ${
                 isSelected
-                  ? 'bg-rajvi-charcoal text-white border-rajvi-charcoal shadow-sm ring-1 ring-rajvi-gold'
-                  : 'bg-white text-rajvi-textDark border-rajvi-borderLight hover:border-rajvi-gold/80 hover:bg-rajvi-offWhite'
+                  ? 'bg-[#111111] text-rajvi-goldLight border-[#111111]'
+                  : 'bg-[#F7F5F0] text-[#111111] border-rajvi-borderLight hover:border-rajvi-gold'
               }`}
             >
               {isSelected && <Check className="w-3.5 h-3.5 text-rajvi-gold" />}
@@ -76,11 +79,10 @@ export default function DiamondSizeSelector({
         })}
       </div>
 
-      {/* Mandatory Availability Notice */}
-      <div className="flex items-start gap-2 text-[11px] text-rajvi-textMuted bg-rajvi-offWhite p-2.5 rounded-sm border border-rajvi-borderLight/60">
+      <div className="flex items-start gap-2 text-[11px] text-[#777777] bg-[#F7F5F0] p-2.5 rounded-sm border border-rajvi-borderLight/60">
         <Info className="w-3.5 h-3.5 text-rajvi-gold shrink-0 mt-0.5" />
         <p>
-          Sizes shown reflect standard workshop calibration. Final availability, lot parcel counts, and delivery timelines will be confirmed by our team upon inquiry.
+          Sizes reflect workshop calibration. Availability and delivery timelines are confirmed upon inquiry.
         </p>
       </div>
     </div>

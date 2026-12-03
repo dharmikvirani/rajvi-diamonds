@@ -3,14 +3,14 @@
 @tailwind utilities;
 
 :root {
-  --color-rajvi-black: #171614;
-  --color-rajvi-charcoal: #24221E;
-  --color-rajvi-gold: #C6A46A;
-  --color-rajvi-gold-light: #E5D2AD;
-  --color-rajvi-offwhite: #F8F7F4;
-  --color-rajvi-grey: #EAE8E3;
-  --color-rajvi-text: #24221E;
-  --color-rajvi-muted: #77736C;
+  --color-rajvi-black: #111111;
+  --color-rajvi-charcoal: #1E1D1A;
+  --color-rajvi-gold: #B69A69;
+  --color-rajvi-gold-light: #DEC89E;
+  --color-rajvi-offwhite: #F7F5F0;
+  --color-rajvi-grey: #EAE6DD;
+  --color-rajvi-text: #111111;
+  --color-rajvi-muted: #777777;
 }
 
 /* Custom Scrollbar */
@@ -20,29 +20,41 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #F8F7F4;
+  background: #F7F5F0;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #DDD9D0;
+  background: #D8D2C5;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #C6A46A;
+  background: #B69A69;
 }
 
 /* Selection */
 ::selection {
-  background: #C6A46A;
+  background: #B69A69;
   color: #FFFFFF;
 }
 
 /* Gold Gradient Text */
 .gold-gradient-text {
-  background: linear-gradient(135deg, #B89254 0%, #C6A46A 50%, #8C6F3D 100%);
+  background: linear-gradient(135deg, #9C7F4E 0%, #B69A69 50%, #7F663C 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Subtle Shimmer */

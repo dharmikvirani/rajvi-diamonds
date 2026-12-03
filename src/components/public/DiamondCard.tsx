@@ -1,44 +1,54 @@
-import React from 'react';
+'use client';
+
+import React, { useState } from 'react';
 import Image from 'next/image';
-import { ArrowUpRight, Sparkles, CheckCircle2, Clock } from 'lucide-react';
+import { ArrowUpRight, MessageCircle, BookmarkPlus, Check } from 'lucide-react';
 import { Diamond } from '@/lib/types';
-import { formatSizeMm } from '@/lib/utils';
+import { formatSizeMm, generateWhatsAppUrl } from '@/lib/utils';
 import DiamondVideoModalButton from './DiamondVideoModalButton';
+import { useInquiryShortlist } from './InquiryShortlistProvider';
+import { trackAnalyticsEvent } from '@/lib/analytics';
 
 interface DiamondCardProps {
   diamond: Diamond;
+  whatsappNumber?: string;
+  siteUrl?: string;
   theme?: 'dark' | 'light';
 }
 
-export default function DiamondCard({ diamond, theme = 'light' }: DiamondCardProps) {
-  // Primary image
+export default function DiamondCard({
+  diamond,
+  whatsappNumber = '',
+  siteUrl = 'https://www.rajvidiamonds.com',
+  theme = 'light',
+}: DiamondCardProps) {
+  const { addItem } = useInquiryShortlist();
+  const [justAdded, setJustAdded] = useState(false);
+
   const primaryImage =
     diamond.images.find((img) => img.is_primary) ||
     diamond.images[0] || {
       image_url:
-        'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?auto=format&fit=crop&w=1200&q=80',
+        'https://res.cloudinary.com/b2fsbbzr/image/upload/v1794978442/rose-octagone-cut.png',
       alt_text: diamond.name,
     };
 
-  // Secondary image for smooth luxury hover reveal
   const secondaryImage =
     diamond.images.length > 1
       ? diamond.images.find((img) => img.id !== primaryImage.id) || diamond.images[1]
       : null;
 
-  // Available size range calculation
-  const availableSizes = diamond.sizes.filter((s) => s.is_available);
-  let sizeRangeText = 'Bespoke / Upon Request';
+  const availableSizes = (diamond.sizes || []).filter((s) => s.is_available);
+  let sizeRangeText = 'Custom Sizing';
   if (availableSizes.length === 1) {
     sizeRangeText = `${formatSizeMm(availableSizes[0].size_mm)}`;
   } else if (availableSizes.length > 1) {
     const sorted = [...availableSizes].sort((a, b) => a.size_mm - b.size_mm);
-    const min = formatSizeMm(sorted[0].size_mm);
-    const max = formatSizeMm(sorted[sorted.length - 1].size_mm);
-    sizeRangeText = `${min} – ${max}`;
+    sizeRangeText = `${formatSizeMm(sorted[0].size_mm)} – ${formatSizeMm(
+      sorted[sorted.length - 1].size_mm
+    )}`;
   }
 
-  // Format multi-color display
   const colors =
     diamond.available_colors && diamond.available_colors.length > 0
       ? diamond.available_colors
@@ -46,33 +56,12 @@ export default function DiamondCard({ diamond, theme = 'light' }: DiamondCardPro
       ? [diamond.color]
       : [];
 
-  let colorText = '';
-  if (colors.length === 1) {
-    colorText = `Color ${colors[0]}`;
-  } else if (colors.length > 1) {
-    colorText =
-      colors.length <= 3
-        ? `Colors ${colors.join(', ')}`
-        : `Colors ${colors[0]} – ${colors[colors.length - 1]}`;
-  }
-
-  // Format multi-clarity display
   const clarities =
     diamond.available_clarities && diamond.available_clarities.length > 0
       ? diamond.available_clarities
       : diamond.clarity
       ? [diamond.clarity]
       : [];
-
-  let clarityText = '';
-  if (clarities.length === 1) {
-    clarityText = clarities[0];
-  } else if (clarities.length > 1) {
-    clarityText =
-      clarities.length <= 3
-        ? clarities.join(', ')
-        : `${clarities[0]} – ${clarities[clarities.length - 1]}`;
-  }
 
   const showcaseVideos =
     diamond.video_urls && diamond.video_urls.length > 0
@@ -81,218 +70,237 @@ export default function DiamondCard({ diamond, theme = 'light' }: DiamondCardPro
       ? [{ id: 'vid-1', url: diamond.video_url, title: 'Showcase Video', display_order: 1 }]
       : [];
 
-  const availability = diamond.availability_status || (availableSizes.length > 0 ? 'Available' : 'Made to Order');
-  const isAvailableNow = availability === 'Available';
+  const productUrl = `${siteUrl}/collections/${diamond.slug}`;
+  const whatsappUrl = whatsappNumber
+    ? generateWhatsAppUrl({
+        phoneNumber: whatsappNumber,
+        diamondName: diamond.name,
+        collectionName: diamond.category?.name,
+        pageUrl: productUrl,
+      })
+    : `/collections/${diamond.slug}`;
+
+  const handleQuickAdd = () => {
+    const formattedSizes = availableSizes
+      .sort((a, b) => a.size_mm - b.size_mm)
+      .map((s) => formatSizeMm(s.size_mm));
+
+    addItem({
+      diamondId: diamond.id,
+      slug: diamond.slug,
+      diamondName: diamond.name,
+      collectionName: diamond.category?.name || '',
+      imageUrl: primaryImage.image_url,
+      productUrl,
+      availableSizes: formattedSizes,
+      availableColors: colors,
+      availableClarities: clarities,
+      selectedSize: formattedSizes.length === 1 ? formattedSizes[0] : '',
+      customSize: '',
+      color: colors.length === 1 ? colors[0] : '',
+      clarity: clarities.length === 1 ? clarities[0] : '',
+      quantity: 1,
+      additionalRequirements: '',
+    });
+
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1800);
+  };
 
   const isDark = theme === 'dark';
 
   return (
-    <div
-      className={`group relative flex flex-col rounded-sm transition-all duration-300 ${
+    <article
+      className={`group relative flex flex-col border transition-colors duration-200 ${
         isDark
-          ? 'bg-rajvi-cardDark border border-rajvi-borderDark/80 hover:border-rajvi-gold/60 hover:shadow-luxuryDark'
-          : 'bg-white border border-rajvi-borderLight hover:border-rajvi-gold/50 shadow-sm hover:shadow-luxury'
+          ? 'bg-rajvi-cardDark border-[#2A2722] hover:border-rajvi-gold/60'
+          : 'bg-white border-rajvi-borderLight hover:border-rajvi-gold'
       }`}
     >
-      {/* Image Container with Luxury Dual-Image Hover */}
-      <div className="relative aspect-square w-full overflow-hidden bg-rajvi-charcoal/5">
+      {/* Clean Square Diamond Image */}
+      <div className="relative aspect-square w-full overflow-hidden bg-[#F7F5F0]">
         <a
           href={`/collections/${diamond.slug}`}
           className="relative w-full h-full block"
-          aria-label={`View ${diamond.name} fancy cut details`}
+          aria-label={`View ${diamond.name} details`}
         >
-          {/* Primary View */}
           <Image
             src={primaryImage.image_url}
-            alt={primaryImage.alt_text || diamond.name}
+            alt={primaryImage.alt_text || `${diamond.name} fancy cut diamond`}
             fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className={`object-cover object-center transition-all duration-700 ${
               secondaryImage
-                ? 'group-hover:opacity-0 group-hover:scale-105'
-                : 'group-hover:scale-105'
+                ? 'group-hover:opacity-0 group-hover:scale-[1.04]'
+                : 'group-hover:scale-[1.04]'
             }`}
           />
 
-          {/* Secondary View on Hover (if available) */}
           {secondaryImage && (
             <Image
               src={secondaryImage.image_url}
-              alt={secondaryImage.alt_text || `${diamond.name} Perspective`}
+              alt={secondaryImage.alt_text || `${diamond.name} alternate view`}
               fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover object-center absolute inset-0 opacity-0 group-hover:opacity-100 transition-all duration-700 group-hover:scale-105"
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className="object-cover object-center absolute inset-0 opacity-0 group-hover:opacity-100 transition-all duration-700 group-hover:scale-[1.04]"
             />
-          )}
-
-          {/* Subtle Luxury Gradient Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-300" />
-
-          {/* Availability Badge */}
-          <span
-            className={`absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 text-[10px] tracking-wider uppercase font-semibold rounded-sm backdrop-blur-sm shadow-sm ${
-              isAvailableNow
-                ? 'bg-emerald-950/80 text-emerald-200 border border-emerald-500/40'
-                : 'bg-black/75 text-amber-200 border border-amber-500/30'
-            }`}
-          >
-            {isAvailableNow ? (
-              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-            ) : (
-              <Clock className="w-3 h-3 text-amber-400" />
-            )}
-            <span>{availability}</span>
-          </span>
-
-          {/* Shape Tag */}
-          <span className="absolute bottom-3 left-3 px-2 py-0.5 text-[10px] tracking-wider uppercase bg-white/90 text-rajvi-charcoal font-medium rounded-sm backdrop-blur-sm shadow-sm">
-            {diamond.shape}
-          </span>
-
-          {/* Multiple Color & Clarity Badge */}
-          {(colorText || clarityText) && (
-            <span className="absolute bottom-3 right-3 px-2.5 py-0.5 text-[10px] tracking-wider uppercase bg-black/85 text-rajvi-goldLight font-medium rounded-sm backdrop-blur-sm border border-rajvi-gold/30 shadow-sm">
-              {[colorText, clarityText].filter(Boolean).join(' • ')}
-            </span>
           )}
         </a>
 
-        {/* Top Left Badges: Featured Cut + Separate 360° & Multi-Video Previews */}
-        {(diamond.is_featured || diamond.spin_360_url || showcaseVideos.length > 0) && (
-          <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5">
-            {diamond.is_featured && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] uppercase tracking-wider font-semibold bg-rajvi-black/85 backdrop-blur-sm text-rajvi-goldLight border border-rajvi-gold/30 rounded-sm shadow-sm pointer-events-none">
-                <Sparkles className="w-3 h-3 text-rajvi-gold" />
-                <span>Featured Cut</span>
-              </span>
+        {/* Video / 360 Indicators ONLY when media is available */}
+        {(diamond.spin_360_url || showcaseVideos.length > 0) && (
+          <div className="absolute top-2.5 left-2.5 z-10 flex flex-wrap items-center gap-1.5">
+            {diamond.spin_360_url && (
+              <DiamondVideoModalButton
+                mediaUrl={diamond.spin_360_url}
+                diamondName={diamond.name}
+                diamondSlug={diamond.slug}
+                mode="spin360"
+              />
             )}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {diamond.spin_360_url && (
-                <DiamondVideoModalButton
-                  mediaUrl={diamond.spin_360_url}
-                  diamondName={diamond.name}
-                  diamondSlug={diamond.slug}
-                  mode="spin360"
-                />
-              )}
-              {showcaseVideos.length > 0 && (
-                <DiamondVideoModalButton
-                  videos={showcaseVideos}
-                  diamondName={diamond.name}
-                  diamondSlug={diamond.slug}
-                  mode="video"
-                />
-              )}
-            </div>
+            {showcaseVideos.length > 0 && (
+              <DiamondVideoModalButton
+                videos={showcaseVideos}
+                diamondName={diamond.name}
+                diamondSlug={diamond.slug}
+                mode="video"
+              />
+            )}
           </div>
         )}
+
+        {/* Quick Shortlist Add Button */}
+        <button
+          type="button"
+          onClick={handleQuickAdd}
+          aria-label={`Add ${diamond.name} to Inquiry List`}
+          title="Add to Inquiry"
+          className={`absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-1 text-[10px] uppercase tracking-wider font-semibold border transition-colors ${
+            justAdded
+              ? 'bg-[#111111] text-rajvi-goldLight border-[#111111]'
+              : 'bg-white/95 text-[#111111] border-rajvi-borderLight hover:border-rajvi-gold hover:text-rajvi-goldMuted'
+          }`}
+        >
+          {justAdded ? (
+            <>
+              <Check className="w-3 h-3" />
+              <span className="hidden sm:inline">Added</span>
+            </>
+          ) : (
+            <>
+              <BookmarkPlus className="w-3 h-3 text-rajvi-gold" />
+              <span className="hidden sm:inline">Add to Inquiry</span>
+            </>
+          )}
+        </button>
       </div>
 
-      {/* Card Details */}
-      <div className="p-6 flex flex-col flex-grow justify-between">
-        <div>
-          {/* Category */}
-          {diamond.category && (
-            <p className="text-[11px] uppercase tracking-widest text-rajvi-gold font-medium mb-1.5">
+      {/* Card Content */}
+      <div className="p-3.5 sm:p-5 flex flex-col flex-grow justify-between gap-4">
+        <div className="space-y-2">
+          {diamond.category?.name && (
+            <p className="text-[10px] uppercase tracking-[0.2em] text-rajvi-goldMuted font-semibold truncate">
               {diamond.category.name}
             </p>
           )}
 
-          {/* Diamond Name */}
           <h3
-            className={`font-serif text-xl sm:text-2xl font-normal mb-2 transition-colors ${
+            className={`font-serif text-lg sm:text-xl font-normal leading-snug transition-colors ${
               isDark
                 ? 'text-white group-hover:text-rajvi-goldLight'
-                : 'text-rajvi-textDark group-hover:text-rajvi-gold'
+                : 'text-[#111111] group-hover:text-rajvi-goldMuted'
             }`}
           >
             <a href={`/collections/${diamond.slug}`}>{diamond.name}</a>
           </h3>
 
-          {/* Short Description */}
-          <p
-            className={`text-xs line-clamp-2 leading-relaxed mb-4 ${
-              isDark ? 'text-white/70' : 'text-rajvi-textMuted'
-            }`}
-          >
-            {diamond.short_description}
-          </p>
-
-          {/* Specifications Pills Row - Only when actual data exists */}
-          {(colors.length > 0 || clarities.length > 0) && (
-            <div className="flex flex-wrap items-center gap-1.5 mb-4">
-              {colors.length > 0 && (
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-sm font-medium ${
-                    isDark
-                      ? 'bg-[#1C1B17] border border-[#2A2722] text-rajvi-goldLight'
-                      : 'bg-rajvi-offWhite border border-rajvi-borderLight text-rajvi-textDark'
-                  }`}
-                >
-                  Color: {colors.join(', ')}
-                </span>
-              )}
-              {clarities.length > 0 && (
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-sm font-medium ${
-                    isDark
-                      ? 'bg-[#1C1B17] border border-[#2A2722] text-rajvi-goldLight'
-                      : 'bg-rajvi-offWhite border border-rajvi-borderLight text-rajvi-textDark'
-                  }`}
-                >
-                  Clarity: {clarities.join(', ')}
-                </span>
-              )}
-            </div>
+          {diamond.short_description && (
+            <p
+              className={`text-xs line-clamp-2 leading-relaxed ${
+                isDark ? 'text-white/70' : 'text-[#777777]'
+              }`}
+            >
+              {diamond.short_description}
+            </p>
           )}
         </div>
 
-        {/* Bottom Specs & Action Buttons */}
-        <div
-          className={`pt-4 border-t flex flex-col gap-3 mt-auto ${
-            isDark ? 'border-[#2A2722]' : 'border-rajvi-lightGrey'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span
-              className={`text-[10px] uppercase tracking-wider ${
-                isDark ? 'text-white/50' : 'text-rajvi-textMuted/80'
-              }`}
-            >
-              Sizes Available
-            </span>
-            <span
-              className={`text-xs font-semibold ${
-                isDark ? 'text-white/90' : 'text-rajvi-textDark'
-              }`}
-            >
-              {sizeRangeText}
-            </span>
-          </div>
+        {/* Actual Product Specifications */}
+        <div className="space-y-3 pt-3 border-t border-rajvi-lightGrey mt-auto">
+          <dl className="space-y-1.5 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-[#777777]">Sizes</dt>
+              <dd
+                className={`font-medium text-right truncate ${
+                  isDark ? 'text-white/90' : 'text-[#111111]'
+                }`}
+              >
+                {sizeRangeText}
+              </dd>
+            </div>
 
-          {/* Dual CTAs: View Details & Enquire Now */}
-          <div className="grid grid-cols-2 gap-2 pt-1">
+            {colors.length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[#777777]">Color</dt>
+                <dd
+                  className={`font-medium text-right truncate ${
+                    isDark ? 'text-white/90' : 'text-[#111111]'
+                  }`}
+                >
+                  {colors.join(', ')}
+                </dd>
+              </div>
+            )}
+
+            {clarities.length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-[#777777]">Clarity</dt>
+                <dd
+                  className={`font-medium text-right truncate ${
+                    isDark ? 'text-white/90' : 'text-[#111111]'
+                  }`}
+                >
+                  {clarities.join(', ')}
+                </dd>
+              </div>
+            )}
+          </dl>
+
+          {/* Actions: View Details & WhatsApp Inquiry */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
             <a
               href={`/collections/${diamond.slug}`}
-              className={`inline-flex items-center justify-center gap-1 text-[11px] uppercase tracking-wider font-semibold py-2 px-3 rounded-sm transition-colors text-center ${
+              className={`inline-flex items-center justify-center gap-1 text-[10px] sm:text-[11px] uppercase tracking-wider font-semibold py-2.5 px-2.5 border transition-colors text-center ${
                 isDark
-                  ? 'border border-[#2A2722] text-white/80 hover:text-white hover:border-rajvi-gold/50 bg-[#161513]'
-                  : 'border border-rajvi-borderLight text-rajvi-textDark hover:text-rajvi-gold hover:border-rajvi-gold bg-rajvi-offWhite'
+                  ? 'border-[#2A2722] text-white/90 hover:border-rajvi-gold bg-[#161513]'
+                  : 'border-rajvi-borderLight text-[#111111] hover:border-rajvi-gold bg-[#F7F5F0]'
               }`}
             >
               <span>View Details</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
             </a>
 
             <a
-              href={`/contact?diamond=${diamond.slug}&cut=${encodeURIComponent(diamond.name)}`}
-              className="inline-flex items-center justify-center text-[11px] uppercase tracking-wider font-semibold py-2 px-3 rounded-sm bg-rajvi-gold hover:bg-rajvi-goldLight text-[#0D0C0A] transition-colors text-center shadow-sm"
+              href={whatsappUrl}
+              target={whatsappNumber ? '_blank' : undefined}
+              rel={whatsappNumber ? 'noopener noreferrer' : undefined}
+              onClick={() => {
+                if (whatsappNumber) {
+                  trackAnalyticsEvent('whatsapp_inquiry_click', {
+                    source: 'catalogue_card',
+                    diamond_name: diamond.name,
+                    collection: diamond.category?.name,
+                  });
+                }
+              }}
+              className="inline-flex items-center justify-center gap-1.5 text-[10px] sm:text-[11px] uppercase tracking-wider font-semibold py-2.5 px-2.5 bg-[#111111] hover:bg-rajvi-gold text-white hover:text-[#111111] transition-colors text-center"
             >
-              <span>Enquire Now</span>
+              <MessageCircle className="w-3.5 h-3.5 text-[#25D366] shrink-0" />
+              <span className="truncate">WhatsApp</span>
             </a>
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

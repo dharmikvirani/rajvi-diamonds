@@ -1,9 +1,14 @@
+'use client';
+
 import React from 'react';
 import WhatsAppButton from './WhatsAppButton';
-import { Mail, MessageCircle, Sparkles } from 'lucide-react';
+import { Mail } from 'lucide-react';
+import { buildMailtoUrl } from '@/lib/utils';
+import { trackAnalyticsEvent } from '@/lib/analytics';
 
 interface InquiryCTAProps {
   whatsappNumber?: string;
+  contactEmail?: string;
   title?: string;
   subtitle?: string;
   badge?: string;
@@ -15,62 +20,64 @@ interface InquiryCTAProps {
 
 export default function InquiryCTA({
   whatsappNumber = '',
+  contactEmail = 'rajvidiamonds@gmail.com',
   title = 'Looking for Something Exceptional?',
-  subtitle = 'Direct Trade & Bespoke Cutting Inquiries',
-  badge = 'Direct Trade & Bespoke Cutting Inquiries',
-  description = 'Connect with Rajvi Diamonds to explore our collection and discuss your diamond requirements.',
-  whatsappLabel = 'WhatsApp Enquiry',
-  contactLabel = 'Contact Us',
-  contactHref = '/contact',
+  badge = 'Direct Trade Inquiries',
+  description = 'Connect directly with Rajvi Diamonds via WhatsApp or Email to confirm availability, millimeter calibration, and delivery details.',
+  whatsappLabel = 'WhatsApp Inquiry',
 }: InquiryCTAProps) {
+  const emailHref = buildMailtoUrl(
+    contactEmail,
+    'Diamond Inquiry - Rajvi Diamonds',
+    'Hello Rajvi Diamonds,\n\nI would like to inquire about your fancy-cut diamond collections. Please share availability and trade details.\n\nThank you.'
+  );
+
   return (
-    <section className="bg-gradient-to-b from-[#FDFBF7] via-[#FAF8F5] to-[#F5F2EB] text-rajvi-textDark py-20 sm:py-24 border-t border-rajvi-borderLight relative overflow-hidden">
-      {/* Subtle Gold Ambient Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-rajvi-gold/10 rounded-full blur-[140px] pointer-events-none" />
+    <section className="bg-white text-[#111111] py-20 sm:py-24 border-t border-rajvi-borderLight">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <span className="text-[11px] uppercase tracking-[0.25em] text-rajvi-goldMuted font-semibold block mb-3">
+          {badge}
+        </span>
 
-      <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        {/* Subtle Luxury Badge */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-rajvi-gold/40 bg-white/90 text-rajvi-goldMuted text-[11px] uppercase tracking-[0.25em] font-medium mb-6 shadow-sm">
-          <Sparkles className="w-3.5 h-3.5 text-rajvi-gold" />
-          <span>{badge}</span>
-        </div>
-
-        {/* Heading */}
-        <h2 className="font-serif text-3xl sm:text-5xl md:text-6xl text-rajvi-textDark font-normal tracking-tight mb-6 leading-tight">
-          {title.includes('Something') ? (
-            <>
-              {title.split('Something')[0]}Something{' '}
-              <span className="gold-gradient-text italic font-serif">
-                {title.split('Something')[1]?.trim() || 'Exceptional?'}
-              </span>
-            </>
-          ) : (
-            title
-          )}
+        <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl text-[#111111] font-normal tracking-tight mb-5 leading-tight">
+          {title}
         </h2>
 
-        {/* Description */}
-        <p className="text-rajvi-textMuted text-base sm:text-lg max-w-xl mx-auto mb-10 leading-relaxed font-light">
+        <p className="text-[#777777] text-sm sm:text-base max-w-xl mx-auto mb-9 leading-relaxed">
           {description}
         </p>
 
-        {/* Two Action Buttons: WhatsApp Enquiry & Contact Us */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
           <WhatsAppButton
             phoneNumber={whatsappNumber}
             variant="primary"
-            label={whatsappLabel}
-            className="w-full sm:w-auto px-8 py-4 text-xs uppercase tracking-widest font-semibold shadow-luxury hover:scale-105"
+            label={whatsappLabel?.replace(/enquiry/gi, 'Inquiry') || 'WhatsApp Inquiry'}
+            source="inquiry_cta"
+            className="w-full sm:w-auto px-8 py-4"
           />
 
           <a
-            href={contactHref}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 border-2 border-rajvi-gold text-rajvi-textDark hover:bg-rajvi-gold hover:text-[#0D0C0A] bg-white/90 font-semibold text-xs uppercase tracking-widest rounded-sm transition-all duration-300 hover:scale-105 shadow-sm"
+            href={emailHref}
+            onClick={() =>
+              trackAnalyticsEvent('email_inquiry_click', { source: 'inquiry_cta' })
+            }
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 border border-rajvi-gold bg-[#F7F5F0] hover:bg-rajvi-gold text-[#111111] font-semibold text-xs uppercase tracking-widest rounded-sm transition-colors"
           >
-            <Mail className="w-4 h-4 text-rajvi-gold" />
-            <span>{contactLabel}</span>
+            <Mail className="w-4 h-4" />
+            <span>Email Inquiry</span>
           </a>
         </div>
+
+        <p className="mt-5 text-xs text-[#777777]">
+          Direct Email:{' '}
+          <a
+            href={`mailto:${contactEmail}`}
+            className="text-[#111111] font-medium hover:text-rajvi-gold underline"
+          >
+            {contactEmail}
+          </a>{' '}
+          • Typical response within 24 business hours.
+        </p>
       </div>
     </section>
   );

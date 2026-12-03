@@ -9,57 +9,230 @@ export function cn(...inputs: ClassValue[]) {
  * Format diamond size in millimeters (e.g. "4.5 mm")
  */
 export function formatSizeMm(size: number): string {
-  // Check if integer or decimal
   const str = Number.isInteger(size) ? size.toFixed(0) : size.toFixed(1);
   return `${str} mm`;
 }
 
 /**
- * Generates WhatsApp click-to-chat URL with prefilled message
+ * Normalizes a WhatsApp phone number to digits only.
+ */
+export function cleanWhatsAppPhone(phoneNumber: string): string {
+  let cleanNumber = (phoneNumber || '').replace(/[^0-9]/g, '');
+  if (cleanNumber.startsWith('00')) {
+    cleanNumber = cleanNumber.substring(2);
+  }
+  return cleanNumber;
+}
+
+export interface DiamondInquiryMessageInput {
+  diamondName: string;
+  collectionName?: string | null;
+  selectedSize?: string | number | null;
+  customSize?: string | null;
+  color?: string | null;
+  clarity?: string | null;
+  quantity?: string | number | null;
+  additionalRequirements?: string | null;
+  pageUrl?: string | null;
+}
+
+/**
+ * Formats the standard structured diamond inquiry message shared by WhatsApp & Email.
+ * Omits empty or unavailable fields.
+ */
+export function buildSingleDiamondInquiryMessage(input: DiamondInquiryMessageInput): string {
+  const sizeParts: string[] = [];
+  if (input.selectedSize !== undefined && input.selectedSize !== null && String(input.selectedSize).trim() !== '') {
+    sizeParts.push(
+      typeof input.selectedSize === 'number'
+        ? formatSizeMm(input.selectedSize)
+        : String(input.selectedSize).trim()
+    );
+  }
+  if (input.customSize && input.customSize.trim() !== '') {
+    sizeParts.push(`Custom: ${input.customSize.trim()}`);
+  }
+  const sizeLine = sizeParts.join(' / ');
+
+  const lines: string[] = [
+    'Hello Rajvi Diamonds,',
+    '',
+    'I am interested in the following diamond:',
+    '',
+    `Diamond: ${input.diamondName.trim()}`,
+  ];
+
+  if (input.collectionName && input.collectionName.trim()) {
+    lines.push(`Collection: ${input.collectionName.trim()}`);
+  }
+  if (sizeLine) {
+    lines.push(`Size: ${sizeLine}`);
+  }
+  if (input.color && input.color.trim()) {
+    lines.push(`Color: ${input.color.trim()}`);
+  }
+  if (input.clarity && input.clarity.trim()) {
+    lines.push(`Clarity: ${input.clarity.trim()}`);
+  }
+  if (input.quantity !== undefined && input.quantity !== null && String(input.quantity).trim() !== '') {
+    lines.push(`Quantity: ${String(input.quantity).trim()}`);
+  }
+  if (input.additionalRequirements && input.additionalRequirements.trim()) {
+    lines.push(`Additional Requirements: ${input.additionalRequirements.trim()}`);
+  }
+  if (input.pageUrl && input.pageUrl.trim()) {
+    lines.push('');
+    lines.push(`Product Link: ${input.pageUrl.trim()}`);
+  }
+
+  lines.push('');
+  lines.push('Please share availability, quotation, and delivery details.');
+  lines.push('');
+  lines.push('Thank you.');
+
+  return lines.join('\n');
+}
+
+/**
+ * Generates WhatsApp click-to-chat URL with properly URL-encoded prefilled message.
  */
 export function generateWhatsAppUrl(options: {
   phoneNumber: string;
   diamondName?: string;
+  collectionName?: string | null;
   selectedSize?: string | number | null;
+  customSize?: string | null;
   color?: string | null;
   clarity?: string | null;
-  pageUrl?: string;
+  quantity?: string | number | null;
+  additionalRequirements?: string | null;
+  pageUrl?: string | null;
   customMessage?: string;
 }): string {
-  // Strip non-numeric characters except leading plus
-  let cleanNumber = options.phoneNumber.replace(/[^0-9]/g, '');
-  if (cleanNumber.startsWith('00')) {
-    cleanNumber = cleanNumber.substring(2);
-  }
+  const cleanNumber = cleanWhatsAppPhone(options.phoneNumber);
 
   let message = '';
-
   if (options.customMessage) {
     message = options.customMessage;
   } else if (options.diamondName) {
-    const sizeStr = options.selectedSize
-      ? typeof options.selectedSize === 'number'
-        ? formatSizeMm(options.selectedSize)
-        : options.selectedSize
-      : null;
-
-    const specs: string[] = [];
-    if (sizeStr) specs.push(`Size: ${sizeStr}`);
-    if (options.color) specs.push(`Color: ${options.color}`);
-    if (options.clarity) specs.push(`Clarity: ${options.clarity}`);
-
-    const specsSuffix = specs.length > 0 ? ` (${specs.join(', ')})` : '';
-
-    message = `Hello Rajvi Diamonds, I am interested in inquiring about ${options.diamondName}${specsSuffix}. Please share availability and details.`;
-
-    if (options.pageUrl) {
-      message += `\nReference: ${options.pageUrl}`;
-    }
+    message = buildSingleDiamondInquiryMessage({
+      diamondName: options.diamondName,
+      collectionName: options.collectionName,
+      selectedSize: options.selectedSize,
+      customSize: options.customSize,
+      color: options.color,
+      clarity: options.clarity,
+      quantity: options.quantity,
+      additionalRequirements: options.additionalRequirements,
+      pageUrl: options.pageUrl,
+    });
   } else {
-    message = `Hello Rajvi Diamonds, I am interested in exploring your fancy diamond cuts. Please connect with me.`;
+    message = [
+      'Hello Rajvi Diamonds,',
+      '',
+      'I am interested in exploring your fancy-cut diamond collections. Please share availability and trade details.',
+      '',
+      'Thank you.',
+    ].join('\n');
   }
 
   return `https://wa.me/${cleanNumber}?text=${encodeURIComponent(message)}`;
+}
+
+/**
+ * Builds a mailto: URL with properly encoded subject and body.
+ */
+export function buildMailtoUrl(email: string, subject: string, body: string): string {
+  const cleanEmail = (email || '').trim();
+  const params = `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return `mailto:${cleanEmail}?${params}`;
+}
+
+export interface BulkShortlistItemInput {
+  diamondName: string;
+  collectionName?: string;
+  selectedSize?: string;
+  customSize?: string;
+  color?: string;
+  clarity?: string;
+  quantity: number;
+  additionalRequirements?: string;
+  productUrl: string;
+}
+
+/**
+ * Formats a multi-diamond inquiry shortlist into a single structured message.
+ */
+export function buildBulkInquiryMessage(items: BulkShortlistItemInput[]): string {
+  const lines: string[] = [
+    'Hello Rajvi Diamonds,',
+    '',
+    `I would like to inquire about the following ${items.length === 1 ? 'diamond cut' : `${items.length} diamond cuts`}:`,
+    '',
+  ];
+
+  items.forEach((item, index) => {
+    lines.push(`${index + 1}. Diamond: ${item.diamondName}`);
+    if (item.collectionName) lines.push(`   Collection: ${item.collectionName}`);
+    const sizeCombined = [
+      item.selectedSize || '',
+      item.customSize ? `Custom: ${item.customSize}` : '',
+    ]
+      .filter(Boolean)
+      .join(' / ');
+    if (sizeCombined) lines.push(`   Size: ${sizeCombined}`);
+    if (item.color) lines.push(`   Color: ${item.color}`);
+    if (item.clarity) lines.push(`   Clarity: ${item.clarity}`);
+    if (item.quantity > 0) lines.push(`   Quantity: ${item.quantity}`);
+    if (item.additionalRequirements?.trim()) {
+      lines.push(`   Additional Requirements: ${item.additionalRequirements.trim()}`);
+    }
+    if (item.productUrl) lines.push(`   Product Link: ${item.productUrl}`);
+    lines.push('');
+  });
+
+  lines.push('Please share availability, quotation, and delivery details.');
+  lines.push('');
+  lines.push('Thank you.');
+
+  return lines.join('\n');
+}
+
+export interface CustomDiamondInquiryInput {
+  shape: string;
+  size: string;
+  color?: string;
+  clarity?: string;
+  quantity?: string;
+  additionalRequirements?: string;
+}
+
+/**
+ * Formats a structured custom diamond manufacturing inquiry message.
+ */
+export function buildCustomDiamondInquiryMessage(input: CustomDiamondInquiryInput): string {
+  const lines: string[] = [
+    'Hello Rajvi Diamonds,',
+    '',
+    'I have a custom diamond manufacturing requirement:',
+    '',
+  ];
+
+  if (input.shape.trim()) lines.push(`Required Shape: ${input.shape.trim()}`);
+  if (input.size.trim()) lines.push(`Required Size: ${input.size.trim()}`);
+  if (input.color?.trim()) lines.push(`Color: ${input.color.trim()}`);
+  if (input.clarity?.trim()) lines.push(`Clarity: ${input.clarity.trim()}`);
+  if (input.quantity?.trim()) lines.push(`Quantity: ${input.quantity.trim()}`);
+  if (input.additionalRequirements?.trim()) {
+    lines.push(`Additional Requirements: ${input.additionalRequirements.trim()}`);
+  }
+
+  lines.push('');
+  lines.push('Please share feasibility, quotation, and estimated delivery timeline.');
+  lines.push('');
+  lines.push('Thank you.');
+
+  return lines.join('\n');
 }
 
 export interface ParsedVideoSource {
@@ -93,7 +266,6 @@ export function parseVideoUrl(rawUrl: string, options?: { mute?: boolean }): Par
     const parsed = new URL(url);
     const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
 
-    // YouTube watch / shorts / embed / youtu.be
     if (host === 'youtu.be') {
       const id = parsed.pathname.split('/').filter(Boolean)[0];
       if (id) {
@@ -120,7 +292,6 @@ export function parseVideoUrl(rawUrl: string, options?: { mute?: boolean }): Par
       }
     }
 
-    // Vimeo standard / player URLs
     if (host === 'vimeo.com') {
       const parts = parsed.pathname.split('/').filter(Boolean);
       const id = parts.find((p) => /^\d+$/.test(p));
@@ -140,7 +311,6 @@ export function parseVideoUrl(rawUrl: string, options?: { mute?: boolean }): Par
       };
     }
 
-    // Dedicated external 360° diamond viewers (iframe) when URL is not a direct video file
     const lowerPath = parsed.pathname.toLowerCase();
     const isDirectVideoFile = /\.(mp4|webm|mov|m4v|ogg)$/i.test(lowerPath);
     if (
@@ -150,7 +320,7 @@ export function parseVideoUrl(rawUrl: string, options?: { mute?: boolean }): Par
       return { type: 'iframe', src: url };
     }
   } catch {
-    // Fall through to direct <video> playback for relative or unparsed URLs
+    // Fall through to direct <video> playback
   }
 
   return {

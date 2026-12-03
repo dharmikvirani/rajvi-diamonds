@@ -21,7 +21,7 @@ export const revalidate = 0;
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSeoSettings();
   const pageSeo = seo.page_seo?.['/about'] || {};
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rajvidiamonds.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
 
   return {
     title: pageSeo.title || 'About Rajvi Diamonds | Artisanal Fancy Diamond Cutters',
@@ -59,8 +59,23 @@ export default async function AboutPage() {
     getWebsiteNavigation('footer_navigation'),
   ]);
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+      { '@type': 'ListItem', position: 2, name: 'About Us', item: `${siteUrl}/about` },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-rajvi-offWhite text-rajvi-textDark flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
       {/* Header */}
       <Header
         whatsappNumber={settings.whatsapp_number}
@@ -126,6 +141,7 @@ export default async function AboutPage() {
                     src={aboutCms.story_image || '/images/cuts2.jpeg'}
                     alt="Rajvi Diamonds Loose Fancy Diamond Silhouette"
                     fill
+                    sizes="(max-width: 1024px) 100vw, 40vw"
                     className="object-cover object-center"
                   />
                 </div>
@@ -195,6 +211,7 @@ export default async function AboutPage() {
                   src="https://res.cloudinary.com/b2fsbbzr/image/upload/v1796095901/rajvi-diamonds/craftsmanship-step-1-rough-selection.jpg"
                   alt="Rough diamond crystal evaluation and grain planning in Surat"
                   fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute top-3 left-3 px-2 py-0.5 bg-black/80 text-rajvi-goldLight text-[10px] uppercase tracking-wider font-semibold rounded-sm backdrop-blur-sm">
@@ -217,6 +234,7 @@ export default async function AboutPage() {
                   src="https://res.cloudinary.com/b2fsbbzr/image/upload/v1796095902/rajvi-diamonds/craftsmanship-step-2-facet-planning.jpg"
                   alt="Mathematical facet planning and geometric layout"
                   fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute top-3 left-3 px-2 py-0.5 bg-black/80 text-rajvi-goldLight text-[10px] uppercase tracking-wider font-semibold rounded-sm backdrop-blur-sm">
@@ -239,6 +257,7 @@ export default async function AboutPage() {
                   src="/images/polish.jpeg"
                   alt="Artisan diamond hand-polishing on cast iron scaife wheel in Surat"
                   fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute top-3 left-3 px-2 py-0.5 bg-black/80 text-rajvi-goldLight text-[10px] uppercase tracking-wider font-semibold rounded-sm backdrop-blur-sm">
@@ -261,6 +280,7 @@ export default async function AboutPage() {
                   src="/images/cuts3.jpeg"
                   alt="Calibrated millimeter diamond parcel inspection and quality sorting"
                   fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute top-3 left-3 px-2 py-0.5 bg-black/80 text-rajvi-goldLight text-[10px] uppercase tracking-wider font-semibold rounded-sm backdrop-blur-sm">
@@ -331,7 +351,10 @@ export default async function AboutPage() {
       </section>
 
       {/* Inquiry CTA */}
-      <InquiryCTA whatsappNumber={settings.whatsapp_number} />
+      <InquiryCTA
+        whatsappNumber={settings.whatsapp_number}
+        contactEmail={settings.contact_email}
+      />
 
       {/* Footer */}
       <Footer

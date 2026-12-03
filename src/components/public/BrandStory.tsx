@@ -1,6 +1,6 @@
 import React from 'react';
 import Image from 'next/image';
-import { ArrowRight, Compass, Gem, Sparkles, HeartHandshake } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { SiteSettings } from '@/lib/types';
 
 interface BrandStoryProps {
@@ -18,86 +18,70 @@ interface BrandStoryProps {
   buttonHref?: string;
 }
 
-const iconMap: Record<string, any> = {
-  Compass,
-  Sparkles,
-  Gem,
-  HeartHandshake,
-};
-
 export default function BrandStory({
   settings,
   title = 'About Rajvi Diamonds',
-  subtitle = 'Surat Atelier Heritage',
   badge = 'Surat Atelier Heritage',
   intro,
   story,
-  quote = 'A diamond’s true brilliance lies in the harmony of rare geometry and individual cut character.',
+  quote = 'A diamond’s character lies in the harmony of rare geometry and disciplined faceting.',
   imageUrl = '/images/cuts2.jpeg',
   imageAlt = 'Rajvi Diamonds Artisanal Fancy Cut Diamonds',
   pillars,
-  buttonLabel = 'Learn More About Our Journey',
+  buttonLabel = 'Explore Our Heritage',
   buttonHref = '/about',
 }: BrandStoryProps) {
   const brandIntro =
     intro ||
     settings?.about_brand_intro ||
-    'Rajvi Diamonds is a dedicated manufacturer and supplier of premier fancy diamond cuts, serving esteemed jewellery houses, private designers, and international diamond connoisseurs.';
+    'Rajvi Diamonds is a dedicated manufacturer and supplier of fancy diamond cuts, serving jewellery houses, independent designers, and international trade buyers.';
 
   const brandStory =
     story ||
     settings?.about_story ||
-    'Founded with a profound reverence for rare geometric and artisanal silhouettes, Rajvi Diamonds bridges heritage lapidary techniques with modern dimensional precision. Our master diamond polishers coax unprecedented fire and character from rough stones, producing singular fancy cuts that cannot be replicated by automated mass production.';
+    'Operating from Surat, Rajvi Diamonds pairs traditional lapidary skill with calibrated dimensional precision to craft distinctive silhouettes across single stones and matched parcels.';
 
   const defaultPillars = [
     {
       title: 'Distinctive Cuts',
-      description: 'Specialized focus on non-traditional fancy and antique silhouettes.',
-      icon: 'Compass',
+      description: 'Focused on non-traditional fancy and antique silhouettes.',
     },
     {
-      title: 'Lapidary Quality',
-      description: 'Micro-calibrated facet symmetry and crisp corner integrity.',
-      icon: 'Sparkles',
+      title: 'Lapidary Precision',
+      description: 'Calibrated facet symmetry and crisp geometry.',
     },
     {
-      title: 'Master Craftsmanship',
-      description: 'Surat atelier polishing combining generational craft and precision.',
-      icon: 'Gem',
+      title: 'Surat Craftsmanship',
+      description: 'Generational wheel polishing and visual inspection.',
     },
     {
-      title: 'Customer Relationships',
-      description: 'Long-term trust with bespoke jewelers and diamond wholesalers.',
-      icon: 'HeartHandshake',
+      title: 'Trade Partnerships',
+      description: 'Direct B2B communication for bespoke designer requirements.',
     },
   ];
 
   const storyPillars = pillars && pillars.length > 0 ? pillars : defaultPillars;
 
   return (
-    <section className="bg-white text-rajvi-textDark py-20 sm:py-24 border-t border-rajvi-borderLight relative overflow-hidden">
-      {/* Background Ambient Glow */}
-      <div className="absolute top-1/2 left-0 w-[500px] h-[500px] bg-rajvi-gold/5 rounded-full blur-[140px] pointer-events-none" />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+    <section className="bg-white text-[#111111] py-20 sm:py-24 border-t border-rajvi-borderLight">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           {/* Left Visual Column */}
-          <div className="lg:col-span-5 relative">
-            <div className="relative aspect-[4/5] rounded-sm overflow-hidden border border-rajvi-borderLight shadow-luxury bg-[#FDFBF7] p-2">
-              <div className="relative w-full h-full rounded-sm overflow-hidden">
+          <div className="lg:col-span-5">
+            <div className="relative aspect-[4/5] overflow-hidden border border-rajvi-borderLight bg-[#F7F5F0] p-2.5">
+              <div className="relative w-full h-full overflow-hidden">
                 <Image
                   src={imageUrl}
                   alt={imageAlt}
                   fill
                   sizes="(max-width: 1024px) 100vw, 40vw"
-                  className="object-cover object-center transition-transform duration-700 hover:scale-105"
+                  className="object-cover object-center transition-transform duration-700 hover:scale-[1.03]"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                
-                {/* Editorial Quote Box */}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#111111]/60 via-transparent to-transparent" />
+
                 {quote && (
-                  <div className="absolute bottom-6 left-6 right-6 p-4 bg-white/95 backdrop-blur-md border border-rajvi-gold/40 rounded-sm shadow-md">
-                    <p className="font-serif text-xs sm:text-sm text-rajvi-textDark italic leading-relaxed">
+                  <div className="absolute bottom-5 left-5 right-5 p-4 bg-white/95 backdrop-blur-sm border border-rajvi-borderLight">
+                    <p className="font-serif text-xs sm:text-sm text-[#111111] italic leading-relaxed">
                       &ldquo;{quote}&rdquo;
                     </p>
                   </div>
@@ -108,46 +92,35 @@ export default function BrandStory({
 
           {/* Right Text Column */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-rajvi-gold font-semibold">
-              <Gem className="w-4 h-4 text-rajvi-gold" />
-              <span>{badge}</span>
-            </div>
+            <span className="text-[11px] uppercase tracking-[0.25em] text-rajvi-goldMuted font-semibold block">
+              {badge}
+            </span>
 
-            <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl text-rajvi-textDark font-normal tracking-tight leading-tight">
+            <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl text-[#111111] font-normal tracking-tight leading-tight">
               {title}
             </h2>
 
-            <div className="space-y-4 text-rajvi-textMuted text-sm sm:text-base leading-relaxed font-light">
+            <div className="space-y-4 text-[#777777] text-sm sm:text-base leading-relaxed">
               <p>{brandIntro}</p>
               <p>{brandStory}</p>
             </div>
 
-            {/* Dynamic Story Pillars */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-rajvi-lightGrey">
-              {storyPillars.map((p, idx) => {
-                const Icon = (p.icon && iconMap[p.icon]) || Sparkles;
-                return (
-                  <div key={idx} className="flex items-start gap-3">
-                    <Icon className="w-4 h-4 text-rajvi-gold shrink-0 mt-1" />
-                    <div>
-                      <h4 className="text-xs uppercase tracking-wider font-semibold text-rajvi-textDark">
-                        {p.title}
-                      </h4>
-                      <p className="text-xs text-rajvi-textMuted mt-0.5 font-light">
-                        {p.description}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-5 border-t border-rajvi-lightGrey">
+              {storyPillars.map((p, idx) => (
+                <div key={idx} className="space-y-1">
+                  <h3 className="text-xs uppercase tracking-wider font-semibold text-[#111111]">
+                    {p.title}
+                  </h3>
+                  <p className="text-xs text-[#777777] leading-relaxed">{p.description}</p>
+                </div>
+              ))}
             </div>
 
-            {/* Learn More CTA */}
             {buttonLabel && (
-              <div className="pt-4">
+              <div className="pt-3">
                 <a
                   href={buttonHref}
-                  className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-rajvi-gold hover:text-rajvi-goldMuted font-semibold group"
+                  className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-rajvi-goldMuted hover:text-[#111111] font-semibold group transition-colors"
                 >
                   <span>{buttonLabel}</span>
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />

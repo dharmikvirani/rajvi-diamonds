@@ -1,6 +1,6 @@
 import React from 'react';
 import Image from 'next/image';
-import { Mail, Phone, MapPin, Instagram, Facebook, MessageCircle, ShieldCheck } from 'lucide-react';
+import { Mail, Phone, MapPin, Instagram, Facebook, MessageCircle } from 'lucide-react';
 import { SiteSettings } from '@/lib/types';
 
 interface FooterProps {
@@ -22,19 +22,28 @@ export default function Footer({
   settings,
   theme = 'light',
   footerSettings,
-  collectionLinks: customCollectionLinks,
+  collectionLinks: customColLinks,
   navigationLinks: customNavLinks,
 }: FooterProps) {
   const currentYear = new Date().getFullYear();
-
   const cleanWhatsAppNumber = (settings.whatsapp_number || '').replace(/[^0-9]/g, '');
   const isDark = theme === 'dark';
 
-  const defaultCollectionLinks = [
+  const lightThemeLogo = '/rajvi-diamonds-logo-display.png';
+  const darkThemeLogo = '/rajvi-diamonds-logo-light.png';
+  const displayLogo = isDark
+    ? footerSettings?.logo_url && !footerSettings.logo_url.includes('logo-display')
+      ? footerSettings.logo_url
+      : darkThemeLogo
+    : footerSettings?.logo_url && !footerSettings.logo_url.includes('logo-light')
+    ? footerSettings.logo_url
+    : lightThemeLogo;
+
+  const defaultColLinks = [
     { label: 'Rose Octagone Cut', href: '/collections/rose-octagone' },
-    { label: 'Tulip Cut', href: '/collections/tulip' },
-    { label: 'Geometric Fancy Cuts', href: '/collections' },
-    { label: 'Botanical & Floral Cuts', href: '/collections' },
+    { label: 'Geometric Fancy Cuts', href: '/collections?category=geometric-fancy-cuts' },
+    { label: 'Botanical & Organic Cuts', href: '/collections?category=botanical-organic-cuts' },
+    { label: 'Antique & Heritage Cuts', href: '/collections?category=antique-heritage-cuts' },
   ];
 
   const defaultNavLinks = [
@@ -43,46 +52,49 @@ export default function Footer({
     { label: 'About Rajvi Diamonds', href: '/about' },
     { label: 'Trade Inquiries', href: '/contact' },
     { label: 'Privacy Policy', href: '/privacy' },
-    { label: 'Admin Portal', href: '/admin' },
   ];
 
-  const colLinks = customCollectionLinks && customCollectionLinks.length > 0 ? customCollectionLinks : defaultCollectionLinks;
-  const navLinks = customNavLinks && customNavLinks.length > 0 ? customNavLinks : defaultNavLinks;
+  const colLinks =
+    customColLinks && customColLinks.length > 0
+      ? customColLinks.map((item) => ({
+          ...item,
+          label: item.label.replace('Botanical & Floral Cuts', 'Botanical & Organic Cuts'),
+        }))
+      : defaultColLinks;
+  const navLinks =
+    customNavLinks && customNavLinks.length > 0
+      ? customNavLinks.map((item) => ({
+          ...item,
+          label: item.label.replace(/enquiry/gi, 'Inquiry'),
+        }))
+      : defaultNavLinks;
 
-  // Guarantee high-contrast logo on light and dark footers
-  const lightThemeLogo = '/rajvi-diamonds-logo-display.png';
-  const darkThemeLogo = '/rajvi-diamonds-logo-light.png';
-  const logoSrc = isDark
-    ? (footerSettings?.logo_url && !footerSettings.logo_url.includes('logo-display') ? footerSettings.logo_url : darkThemeLogo)
-    : (footerSettings?.logo_url && !footerSettings.logo_url.includes('logo-light') ? footerSettings.logo_url : lightThemeLogo);
-
-  const brandDesc = footerSettings?.brand_description || settings.footer_text || 'Manufacturer and supplier of exceptional fancy diamond cuts. Dedicated to precision craftsmanship, rarity, and enduring trade excellence.';
-  const badgeText = footerSettings?.footer_badge || 'Fancy Diamond Specialist • Surat';
-  const disclaimerText = footerSettings?.disclaimer || 'Premium Fancy Cut Showcase (B2B & Private Inquiry)';
-
-  // Clean copyright text to prevent duplicate "©" and years
-  const rawCopyright = footerSettings?.copyright_text || `${settings.brand_name || 'Rajvi Diamonds'}. All rights reserved.`;
-  const cleanCopyright = rawCopyright
-    .replace(/^©\s*/i, '')
-    .replace(/^\d{4}\s*/, '')
-    .trim();
+  const disclaimer =
+    footerSettings?.disclaimer ||
+    'All diamond specifications, weights, and grades subject to final confirmation. Wholesale B2B supply and bespoke parcel cuts.';
+  const cleanCopyright = (footerSettings?.copyright_text || 'Rajvi Diamonds. All rights reserved.').replace(
+    /^©\s*\d{4}\s*/i,
+    ''
+  );
+  const instagramHref = settings.instagram_url?.trim() || 'https://www.instagram.com/rajvidiamonds';
+  const facebookHref = settings.facebook_url?.trim() || 'https://www.facebook.com/rajvidiamonds/';
 
   return (
     <footer
-      className={`border-t pt-16 pb-12 mt-auto transition-colors duration-300 ${
+      className={`border-t pt-12 pb-8 transition-colors duration-300 ${
         isDark
-          ? 'bg-[#0D0C0A] text-white border-[#2A2722]'
-          : 'bg-[#F5F2EB] text-rajvi-textDark border-rajvi-borderLight'
+          ? 'bg-[#111111] border-[#2A2722] text-white/75'
+          : 'bg-[#F7F5F0] border-rajvi-borderLight text-[#777777]'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 sm:gap-12 mb-12 sm:mb-16">
-          {/* Col 1: Brand & Logo */}
-          <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10 pb-8">
+          {/* Brand Column */}
+          <div className="space-y-3">
             <a href="/" className="inline-block group" aria-label={settings.brand_name}>
-              <div className="relative h-14 sm:h-16 w-44 sm:w-52 flex items-center justify-start overflow-hidden transition-transform duration-300 group-hover:scale-105">
+              <div className="relative h-[54px] w-[155px] flex items-center justify-start">
                 <Image
-                  src={logoSrc}
+                  src={displayLogo}
                   alt={settings.brand_name}
                   width={1089}
                   height={840}
@@ -90,71 +102,53 @@ export default function Footer({
                 />
               </div>
             </a>
-            <p
-              className={`text-xs sm:text-sm leading-relaxed max-w-sm ${
-                isDark ? 'text-white/60' : 'text-rajvi-textMuted'
-              }`}
-            >
-              {brandDesc}
+            <p className="text-xs leading-relaxed text-[#777777]">
+              {footerSettings?.brand_description || settings.footer_text}
             </p>
-            <div className="flex items-center gap-2.5 text-rajvi-gold text-xs tracking-wider uppercase font-semibold">
-              <ShieldCheck className="w-4 h-4 text-rajvi-gold" />
-              <span>{badgeText}</span>
-            </div>
+            <p className="text-[11px] uppercase tracking-[0.2em] text-rajvi-goldMuted font-semibold">
+              {footerSettings?.footer_badge || 'Fancy Diamond Manufacturer • Surat'}
+            </p>
           </div>
 
-          {/* Col 2: Diamond Collections */}
-          <div className="space-y-4">
+          {/* Collections Column */}
+          <div>
             <h3
-              className={`text-xs uppercase tracking-widest font-semibold font-serif ${
-                isDark ? 'text-white' : 'text-rajvi-textDark'
+              className={`font-serif text-lg font-normal mb-4 tracking-wide ${
+                isDark ? 'text-white' : 'text-[#111111]'
               }`}
             >
-              Fancy Collections
+              Signature Collections
             </h3>
-            <ul
-              className={`space-y-2.5 text-xs ${
-                isDark ? 'text-white/60' : 'text-rajvi-textMuted'
-              }`}
-            >
+            <ul className="space-y-2.5 text-xs">
               {colLinks.map((link, idx) => (
                 <li key={idx}>
                   <a
                     href={link.href}
-                    className="hover:text-rajvi-gold transition-colors block py-0.5"
+                    className="hover:text-rajvi-gold transition-colors"
                   >
                     {link.label}
                   </a>
                 </li>
               ))}
-              <li>
-                <a
-                  href="/collections"
-                  className="hover:text-rajvi-gold transition-colors block py-0.5 text-rajvi-gold font-medium"
-                >
-                  View Complete Catalogue →
-                </a>
-              </li>
             </ul>
           </div>
 
-          {/* Col 3: Navigation */}
-          <div className="space-y-4">
+          {/* Navigation Column */}
+          <div>
             <h3
-              className={`text-xs uppercase tracking-widest font-semibold font-serif ${
-                isDark ? 'text-white' : 'text-rajvi-textDark'
+              className={`font-serif text-lg font-normal mb-4 tracking-wide ${
+                isDark ? 'text-white' : 'text-[#111111]'
               }`}
             >
               Navigation
             </h3>
-            <ul
-              className={`space-y-2.5 text-xs ${
-                isDark ? 'text-white/60' : 'text-rajvi-textMuted'
-              }`}
-            >
+            <ul className="space-y-2.5 text-xs">
               {navLinks.map((link, idx) => (
                 <li key={idx}>
-                  <a href={link.href} className="hover:text-rajvi-gold transition-colors block py-0.5">
+                  <a
+                    href={link.href}
+                    className="hover:text-rajvi-gold transition-colors"
+                  >
                     {link.label}
                   </a>
                 </li>
@@ -162,27 +156,23 @@ export default function Footer({
             </ul>
           </div>
 
-          {/* Col 4: Contact Information */}
-          <div className="space-y-4">
+          {/* Contact Column */}
+          <div>
             <h3
-              className={`text-xs uppercase tracking-widest font-semibold font-serif ${
-                isDark ? 'text-white' : 'text-rajvi-textDark'
+              className={`font-serif text-lg font-normal mb-4 tracking-wide ${
+                isDark ? 'text-white' : 'text-[#111111]'
               }`}
             >
-              Direct Contact
+              Direct Inquiries
             </h3>
-            <div
-              className={`space-y-3 text-xs ${
-                isDark ? 'text-white/60' : 'text-rajvi-textMuted'
-              }`}
-            >
+            <div className="space-y-2.5 text-xs">
               {settings.contact_email && (
                 <a
                   href={`mailto:${settings.contact_email}`}
                   className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
                 >
                   <Mail className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
-                  <span className={isDark ? 'text-white/90' : 'text-rajvi-textDark'}>
+                  <span className={isDark ? 'text-white/90' : 'text-[#111111]'}>
                     {settings.contact_email}
                   </span>
                 </a>
@@ -193,7 +183,7 @@ export default function Footer({
                   className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
                 >
                   <Phone className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
-                  <span className={isDark ? 'text-white/90' : 'text-rajvi-textDark'}>
+                  <span className={isDark ? 'text-white/90' : 'text-[#111111]'}>
                     {settings.phone_number}
                   </span>
                 </a>
@@ -206,37 +196,37 @@ export default function Footer({
                   className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
                 >
                   <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0 mt-0.5" />
-                  <span className={`${isDark ? 'text-white/90' : 'text-rajvi-textDark'} font-medium`}>
+                  <span className={`${isDark ? 'text-white/90' : 'text-[#111111]'} font-medium`}>
                     WhatsApp: {settings.whatsapp_number}
                   </span>
                 </a>
               )}
               <a
-                href={settings.instagram_url || 'https://www.instagram.com/rajvidiamonds'}
+                href={instagramHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
               >
                 <Instagram className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
-                <span className={isDark ? 'text-white/90' : 'text-rajvi-textDark'}>
+                <span className={isDark ? 'text-white/90' : 'text-[#111111]'}>
                   Instagram @rajvidiamonds
                 </span>
               </a>
               <a
-                href={settings.facebook_url || 'https://www.facebook.com/rajvidiamonds/'}
+                href={facebookHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
               >
                 <Facebook className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
-                <span className={isDark ? 'text-white/90' : 'text-rajvi-textDark'}>
+                <span className={isDark ? 'text-white/90' : 'text-[#111111]'}>
                   Facebook @rajvidiamonds
                 </span>
               </a>
               {settings.business_address && (
                 <div className="flex items-start gap-2.5 pt-1">
                   <MapPin className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
-                  <span className={`leading-relaxed ${isDark ? 'text-white/60' : 'text-rajvi-textMuted'}`}>
+                  <span className={`leading-relaxed ${isDark ? 'text-white/60' : 'text-[#777777]'}`}>
                     {settings.business_address}
                   </span>
                 </div>
@@ -245,19 +235,19 @@ export default function Footer({
           </div>
         </div>
 
-        {/* Bottom divider and copyright */}
+        {/* Bottom Divider & Legal */}
         <div
-          className={`border-t pt-8 flex flex-col sm:flex-row items-center justify-between text-xs gap-4 ${
-            isDark ? 'border-[#2A2722] text-white/50' : 'border-rajvi-borderLight text-rajvi-textMuted'
+          className={`border-t pt-7 flex flex-col sm:flex-row items-center justify-between text-xs gap-4 ${
+            isDark ? 'border-[#2A2722] text-white/50' : 'border-rajvi-borderLight text-[#777777]'
           }`}
         >
           <p>© {currentYear} {cleanCopyright}</p>
-          <div className="flex items-center space-x-6">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-2 text-center sm:text-right">
             <a href="/privacy" className="hover:text-rajvi-gold transition-colors">
               Privacy Policy
             </a>
-            <span className={isDark ? 'text-white/20' : 'text-rajvi-borderLight'}>|</span>
-            <span>{disclaimerText}</span>
+            <span aria-hidden="true" className="text-rajvi-borderLight">|</span>
+            <span>{disclaimer}</span>
           </div>
         </div>
       </div>

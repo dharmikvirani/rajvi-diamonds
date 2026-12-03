@@ -420,7 +420,7 @@ export const initialWebsiteNavigation: WebsiteNavigationItem[] = [
   { id: 'fcol-1', menu_location: 'footer_collections', label: 'Rose Octagone Cut', href: '/collections/rose-octagone', display_order: 1, is_active: true },
   { id: 'fcol-2', menu_location: 'footer_collections', label: 'Tulip Cut', href: '/collections/tulip', display_order: 2, is_active: true },
   { id: 'fcol-3', menu_location: 'footer_collections', label: 'Geometric Fancy Cuts', href: '/collections', display_order: 3, is_active: true },
-  { id: 'fcol-4', menu_location: 'footer_collections', label: 'Botanical & Floral Cuts', href: '/collections', display_order: 4, is_active: true },
+  { id: 'fcol-4', menu_location: 'footer_collections', label: 'Botanical & Organic Cuts', href: '/collections?category=botanical-organic-cuts', display_order: 4, is_active: true },
 
   { id: 'fnav-1', menu_location: 'footer_navigation', label: 'Home', href: '/', display_order: 1, is_active: true },
   { id: 'fnav-2', menu_location: 'footer_navigation', label: 'Diamond Catalogue', href: '/collections', display_order: 2, is_active: true },
@@ -434,16 +434,16 @@ export const initialCmsSections: CmsSection[] = [
     id: 'sec-hero',
     section_key: 'hero',
     page_slug: 'home',
-    title: 'The Art of Extraordinary Diamonds',
+    title: 'Beyond the Ordinary Cut.',
     subtitle:
-      'Specializing in rare fancy-cut geometries, artisanal rose faceting, and calibrated millimeter parcels crafted with generational lapidary mastery in Surat.',
+      'Precision-crafted fancy-cut diamonds for exceptional jewellery creations.',
     badge: 'Fancy Cut Diamond Manufacturer • Surat',
     description: '',
     image_url: 'https://res.cloudinary.com/b2fsbbzr/image/upload/v1794978442/rose-octagone-cut.png',
     image_alt: 'Rajvi Diamonds Rose Octagone Fancy Cut Macro Facets',
     buttons: [
-      { label: 'Explore Collections', href: '/collections', variant: 'primary', is_active: true },
-      { label: 'Enquire Now', href: '/contact', variant: 'outline', is_active: true },
+      { label: 'Explore Diamond Collections', href: '/collections', variant: 'primary', is_active: true },
+      { label: 'WhatsApp Inquiry', href: '/contact', variant: 'outline', is_active: true },
     ],
     items: [
       { id: 'hp-1', title: 'Rose Octagone', highlight: '8-Fold Dome', icon: 'Sparkles' },

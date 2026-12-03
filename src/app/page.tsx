@@ -8,6 +8,7 @@ import FeaturedCuts from '@/components/public/FeaturedCuts';
 import WhyChooseUs from '@/components/public/WhyChooseUs';
 import CraftsmanshipSection from '@/components/public/CraftsmanshipSection';
 import BrandStory from '@/components/public/BrandStory';
+import CustomCuttingSection from '@/components/public/CustomCuttingSection';
 import InquiryCTA from '@/components/public/InquiryCTA';
 import WhatsAppButton from '@/components/public/WhatsAppButton';
 import {
@@ -29,7 +30,7 @@ export const revalidate = 0;
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSeoSettings();
   const pageSeo = seo.page_seo?.['/'] || {};
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rajvidiamonds.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
 
   const title = pageSeo.title || seo.default_title || 'Rajvi Diamonds | The Art of Extraordinary Diamonds';
   const description =
@@ -123,12 +124,21 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       {/* Dynamic Modular Homepage Sections */}
       {cmsSections.map((sec) => {
         switch (sec.section_key) {
-          case 'hero':
+          case 'hero': {
+            const heroHeading =
+              !sec.title || sec.title === 'Surat Atelier Fancy Cut Diamonds'
+                ? 'Beyond the Ordinary Cut.'
+                : sec.title;
+            const heroSubtitle =
+              !sec.subtitle ||
+              sec.subtitle.startsWith('Crafting distinct geometric silhouettes')
+                ? 'Precision-crafted fancy-cut diamonds for exceptional jewellery creations.'
+                : sec.subtitle;
             return (
               <React.Fragment key={sec.id}>
                 <HeroSection
-                  heading={sec.title || settings.hero_heading}
-                  subtitle={sec.subtitle || settings.hero_subtitle}
+                  heading={heroHeading}
+                  subtitle={heroSubtitle}
                   badge={sec.badge}
                   imageUrl={sec.image_url || settings.hero_image_url}
                   imageAlt={sec.image_alt}
@@ -141,6 +151,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                 )}
               </React.Fragment>
             );
+          }
 
           case 'cut_categories':
             return (
@@ -159,6 +170,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               <FeaturedCuts
                 key={sec.id}
                 diamonds={featuredDiamonds}
+                whatsappNumber={settings.whatsapp_number}
                 title={sec.title}
                 subtitle={sec.subtitle}
                 badge={sec.badge}
@@ -210,17 +222,23 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
           case 'inquiry_cta':
             return (
-              <InquiryCTA
-                key={sec.id}
-                whatsappNumber={settings.whatsapp_number}
-                title={sec.title}
-                subtitle={sec.subtitle}
-                badge={sec.badge}
-                description={sec.description}
-                whatsappLabel={sec.buttons?.[0]?.label}
-                contactLabel={sec.buttons?.[1]?.label}
-                contactHref={sec.buttons?.[1]?.href}
-              />
+              <React.Fragment key={sec.id}>
+                <CustomCuttingSection
+                  whatsappNumber={settings.whatsapp_number}
+                  contactEmail={settings.contact_email}
+                />
+                <InquiryCTA
+                  whatsappNumber={settings.whatsapp_number}
+                  contactEmail={settings.contact_email}
+                  title={sec.title}
+                  subtitle={sec.subtitle}
+                  badge={sec.badge}
+                  description={sec.description}
+                  whatsappLabel={sec.buttons?.[0]?.label}
+                  contactLabel={sec.buttons?.[1]?.label}
+                  contactHref={sec.buttons?.[1]?.href}
+                />
+              </React.Fragment>
             );
 
           default:

@@ -4,18 +4,22 @@ import React, { useState, useMemo } from 'react';
 import { Category, Diamond } from '@/lib/types';
 import DiamondCard from './DiamondCard';
 import DiamondFilterBar from './DiamondFilterBar';
-import { Sparkles, PackageSearch } from 'lucide-react';
+import { PackageSearch } from 'lucide-react';
 
 interface CollectionsViewProps {
   initialDiamonds: Diamond[];
   categories: Category[];
   initialCategoryFilter?: string;
+  whatsappNumber?: string;
+  siteUrl?: string;
 }
 
 export default function CollectionsView({
   initialDiamonds,
   categories,
   initialCategoryFilter = 'all',
+  whatsappNumber = '',
+  siteUrl = 'https://www.rajvidiamonds.com',
 }: CollectionsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(initialCategoryFilter);
@@ -28,7 +32,14 @@ export default function CollectionsView({
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(12);
 
-  // Extract distinct shapes
+  // Only include categories that actually have products in the catalogue (or are currently selected)
+  const meaningfulCategories = useMemo(() => {
+    const usedIds = new Set(initialDiamonds.map((d) => d.category_id).filter(Boolean));
+    return categories.filter(
+      (c) => usedIds.has(c.id) || c.slug === selectedCategory
+    );
+  }, [categories, initialDiamonds, selectedCategory]);
+
   const availableShapes = useMemo(() => {
     const set = new Set<string>();
     initialDiamonds.forEach((d) => {
@@ -37,18 +48,16 @@ export default function CollectionsView({
     return Array.from(set).sort();
   }, [initialDiamonds]);
 
-  // Extract distinct sizes
   const availableSizes = useMemo(() => {
     const set = new Set<number>();
     initialDiamonds.forEach((d) => {
-      d.sizes.forEach((s) => {
+      (d.sizes || []).forEach((s) => {
         if (s.is_available) set.add(s.size_mm);
       });
     });
     return Array.from(set).sort((a, b) => a - b);
   }, [initialDiamonds]);
 
-  // Extract distinct colors (supporting multiple colors per diamond)
   const availableColors = useMemo(() => {
     const set = new Set<string>();
     initialDiamonds.forEach((d) => {
@@ -62,7 +71,6 @@ export default function CollectionsView({
     return Array.from(set).sort();
   }, [initialDiamonds]);
 
-  // Extract distinct clarities (supporting multiple clarities per diamond)
   const availableClarities = useMemo(() => {
     const set = new Set<string>();
     initialDiamonds.forEach((d) => {
@@ -76,11 +84,23 @@ export default function CollectionsView({
     return Array.from(set).sort();
   }, [initialDiamonds]);
 
-  // Filter & sort logic
+  const availableStatuses = useMemo(() => {
+    const set = new Set<string>();
+    initialDiamonds.forEach((d) => {
+      if (d.availability_status) set.add(d.availability_status.trim());
+    });
+    return Array.from(set).sort();
+  }, [initialDiamonds]);
+
+  const hasMixedFeatured = useMemo(() => {
+    const hasFeatured = initialDiamonds.some((d) => d.is_featured);
+    const hasNonFeatured = initialDiamonds.some((d) => !d.is_featured);
+    return hasFeatured && hasNonFeatured;
+  }, [initialDiamonds]);
+
   const filteredDiamonds = useMemo(() => {
     let result = [...initialDiamonds];
 
-    // Search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       result = result.filter(
@@ -88,6 +108,7 @@ export default function CollectionsView({
           d.name.toLowerCase().includes(q) ||
           d.short_description.toLowerCase().includes(q) ||
           d.shape.toLowerCase().includes(q) ||
+          (d.category?.name && d.category.name.toLowerCase().includes(q)) ||
           (d.color && d.color.toLowerCase().includes(q)) ||
           (d.clarity && d.clarity.toLowerCase().includes(q)) ||
           (d.available_colors && d.available_colors.some((c) => c.toLowerCase().includes(q))) ||
@@ -95,7 +116,6 @@ export default function CollectionsView({
       );
     }
 
-    // Category filter
     if (selectedCategory !== 'all') {
       result = result.filter((d) => {
         const cat = categories.find((c) => c.id === d.category_id);
@@ -103,20 +123,17 @@ export default function CollectionsView({
       });
     }
 
-    // Shape filter
     if (selectedShape !== 'all') {
       result = result.filter((d) => d.shape === selectedShape);
     }
 
-    // Size filter
     if (selectedSize !== 'all') {
       const targetSize = parseFloat(selectedSize);
       result = result.filter((d) =>
-        d.sizes.some((s) => s.is_available && Math.abs(s.size_mm - targetSize) < 0.01)
+        (d.sizes || []).some((s) => s.is_available && Math.abs(s.size_mm - targetSize) < 0.01)
       );
     }
 
-    // Color filter (supports multi-color grades)
     if (selectedColor !== 'all') {
       const qColor = selectedColor.toLowerCase();
       result = result.filter(
@@ -126,7 +143,6 @@ export default function CollectionsView({
       );
     }
 
-    // Clarity filter (supports multi-clarity grades)
     if (selectedClarity !== 'all') {
       const qClarity = selectedClarity.toLowerCase();
       result = result.filter(
@@ -136,20 +152,15 @@ export default function CollectionsView({
       );
     }
 
-    // Availability status filter
     if (selectedAvailability !== 'all') {
       const qAvail = selectedAvailability.toLowerCase();
-      result = result.filter(
-        (d) => d.availability_status?.toLowerCase() === qAvail
-      );
+      result = result.filter((d) => d.availability_status?.toLowerCase() === qAvail);
     }
 
-    // Featured only
     if (featuredOnly) {
       result = result.filter((d) => d.is_featured);
     }
 
-    // Sorting
     if (sortBy === 'name-asc') {
       result.sort((a, b) => a.name.localeCompare(b.name));
     } else if (sortBy === 'name-desc') {
@@ -189,14 +200,16 @@ export default function CollectionsView({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      {/* Comprehensive Filter Bar */}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
       <DiamondFilterBar
-        categories={categories}
+        categories={meaningfulCategories}
         availableShapes={availableShapes}
         availableSizes={availableSizes}
         availableColors={availableColors}
         availableClarities={availableClarities}
+        availableStatuses={availableStatuses}
+        hasMixedFeatured={hasMixedFeatured}
+        totalCatalogCount={initialDiamonds.length}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         selectedCategory={selectedCategory}
@@ -214,53 +227,58 @@ export default function CollectionsView({
         sortBy={sortBy}
         onSortChange={setSortBy}
         featuredOnly={featuredOnly}
-        onFeaturedToggle={() => setFeaturedOnly(!featuredOnly)}
+        onFeaturedToggle={() => setFeaturedOnly((prev) => !prev)}
         onResetFilters={handleResetFilters}
         totalResults={filteredDiamonds.length}
       />
 
-      {/* Diamonds Grid */}
       {displayedDiamonds.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-6 lg:gap-7">
           {displayedDiamonds.map((diamond) => (
-            <DiamondCard key={diamond.id} diamond={diamond} theme="light" />
+            <DiamondCard
+              key={diamond.id}
+              diamond={diamond}
+              whatsappNumber={whatsappNumber}
+              siteUrl={siteUrl}
+              theme="light"
+            />
           ))}
         </div>
       ) : (
-        /* Empty Results State */
-        <div className="text-center py-20 bg-white border border-rajvi-borderLight/80 rounded-sm p-8 shadow-sm">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-rajvi-offWhite border border-rajvi-gold/30 flex items-center justify-center text-rajvi-gold">
-            <PackageSearch className="w-7 h-7" />
+        <div className="text-center py-16 sm:py-20 bg-white border border-rajvi-borderLight p-8">
+          <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-[#F7F5F0] border border-rajvi-gold/30 flex items-center justify-center text-rajvi-gold">
+            <PackageSearch className="w-6 h-6" />
           </div>
-          <h3 className="font-serif text-xl sm:text-2xl text-rajvi-textDark font-normal mb-2">
-            No Fancy Cuts Match Your Filter Criteria
-          </h3>
-          <p className="text-xs sm:text-sm text-rajvi-textMuted max-w-md mx-auto mb-6">
-            We specialize in bespoke parcel manufacturing in Surat. If your required shape, millimeter or purity is not listed, our lapidary specialists can craft it to exact specification.
+          <h2 className="font-serif text-2xl sm:text-3xl text-[#111111] font-normal mb-2">
+            No Diamond Cuts Match Your Selection
+          </h2>
+          <p className="text-xs sm:text-sm text-[#777777] max-w-md mx-auto mb-6 leading-relaxed">
+            Try clearing your active filters or contact our Surat cutting desk for bespoke silhouettes and calibrated millimeter orders.
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
+              type="button"
               onClick={handleResetFilters}
-              className="px-6 py-3 bg-rajvi-gold hover:bg-rajvi-goldLight text-rajvi-black font-semibold text-xs uppercase tracking-widest transition-colors shadow-sm"
+              className="px-6 py-3 bg-[#111111] hover:bg-rajvi-gold text-white hover:text-[#111111] font-semibold text-xs uppercase tracking-widest transition-colors"
             >
-              Reset All Filters
+              Clear All Filters
             </button>
             <a
               href="/contact"
-              className="px-6 py-3 bg-white border border-rajvi-borderLight hover:border-rajvi-gold text-rajvi-textDark hover:text-rajvi-gold font-semibold text-xs uppercase tracking-widest transition-colors shadow-sm"
+              className="px-6 py-3 bg-[#F7F5F0] border border-rajvi-borderLight hover:border-rajvi-gold text-[#111111] font-semibold text-xs uppercase tracking-widest transition-colors"
             >
-              Inquire Custom Cutting
+              Custom Requirement Inquiry
             </a>
           </div>
         </div>
       )}
 
-      {/* Load More Button */}
       {hasMore && (
         <div className="text-center mt-12">
           <button
+            type="button"
             onClick={() => setVisibleCount((prev) => prev + 12)}
-            className="px-8 py-3.5 bg-white border border-rajvi-borderLight hover:border-rajvi-gold text-rajvi-textDark hover:text-rajvi-gold text-xs uppercase tracking-widest font-semibold transition-colors shadow-sm"
+            className="px-8 py-3.5 bg-white border border-rajvi-borderLight hover:border-rajvi-gold text-[#111111] text-xs uppercase tracking-widest font-semibold transition-colors"
           >
             Load More Cuts ({filteredDiamonds.length - visibleCount} Remaining)
           </button>

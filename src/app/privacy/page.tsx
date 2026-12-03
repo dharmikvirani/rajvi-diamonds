@@ -18,7 +18,7 @@ export const revalidate = 0;
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSeoSettings();
   const pageSeo = seo.page_seo?.['/privacy'] || {};
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rajvidiamonds.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
 
   return {
     title: pageSeo.title || 'Privacy Policy | Rajvi Diamonds',
@@ -56,8 +56,23 @@ export default async function PrivacyPage() {
     getWebsiteNavigation('footer_navigation'),
   ]);
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+      { '@type': 'ListItem', position: 2, name: 'Privacy Policy', item: `${siteUrl}/privacy` },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-rajvi-offWhite text-rajvi-textDark flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
       <Header
         whatsappNumber={settings.whatsapp_number}
         brandName={settings.brand_name}

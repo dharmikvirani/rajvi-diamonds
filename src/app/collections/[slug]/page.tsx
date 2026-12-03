@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import Header from '@/components/public/Header';
 import Footer from '@/components/public/Footer';
 import DiamondDetailClient from '@/components/public/DiamondDetailClient';
-import WhatsAppButton from '@/components/public/WhatsAppButton';
 import {
   getDiamondBySlug,
   getDiamonds,
@@ -34,7 +33,7 @@ export async function generateMetadata({ params }: DiamondDetailPageProps): Prom
     };
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rajvidiamonds.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
   const primaryImg =
     diamond.images.find((i) => i.is_primary)?.image_url ||
     diamond.images[0]?.image_url ||
@@ -45,7 +44,7 @@ export async function generateMetadata({ params }: DiamondDetailPageProps): Prom
     description:
       diamond.seo_description ||
       diamond.short_description ||
-      `Explore the ${diamond.name} fancy cut diamond by Rajvi Diamonds. Exceptional precision, hand-oriented faceting, and calibrated sizes.`,
+      `Explore the ${diamond.name} fancy cut diamond by Rajvi Diamonds. Precision faceting and calibrated sizes.`,
     alternates: {
       canonical: `${siteUrl}/collections/${diamond.slug}`,
     },
@@ -97,12 +96,12 @@ export default async function DiamondDetailPage({ params, searchParams }: Diamon
     notFound();
   }
 
-  // Filter out the current diamond for related cuts
   const relatedDiamonds = allDiamonds
     .filter((d) => d.id !== diamond.id)
-    .slice(0, 3);
+    .slice(0, 4);
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rajvidiamonds.com';
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
+  const productUrl = `${siteUrl}/collections/${diamond.slug}`;
 
   const productSchema = {
     '@context': 'https://schema.org',
@@ -111,28 +110,35 @@ export default async function DiamondDetailPage({ params, searchParams }: Diamon
     image: (diamond.images || []).map((i) => i.image_url),
     description: diamond.short_description || diamond.description,
     category: diamond.category?.name || 'Fancy Cut Diamonds',
+    material: 'Diamond',
     brand: {
       '@type': 'Brand',
-      name: 'Rajvi Diamonds',
+      name: settings.brand_name || 'Rajvi Diamonds',
     },
-    offers: {
-      '@type': 'AggregateOffer',
-      priceCurrency: 'USD',
-      availability:
-        diamond.availability_status === 'Made to Order'
-          ? 'https://schema.org/PreOrder'
-          : 'https://schema.org/InStock',
-      url: `${siteUrl}/collections/${diamond.slug}`,
-    },
+    url: productUrl,
+  };
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+      { '@type': 'ListItem', position: 2, name: 'Collections', item: `${siteUrl}/collections` },
+      { '@type': 'ListItem', position: 3, name: diamond.name, item: productUrl },
+    ],
   };
 
   return (
-    <div className="min-h-screen bg-rajvi-offWhite text-rajvi-textDark flex flex-col">
+    <div className="min-h-screen bg-rajvi-offWhite text-rajvi-textDark flex flex-col pb-24 md:pb-0">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
       />
-      {/* Header */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+      />
+
       <Header
         whatsappNumber={settings.whatsapp_number}
         brandName={settings.brand_name}
@@ -146,7 +152,6 @@ export default async function DiamondDetailPage({ params, searchParams }: Diamon
         facebookUrl={settings.facebook_url}
       />
 
-      {/* Main Detail Client */}
       <main className="flex-grow">
         <DiamondDetailClient
           diamond={diamond}
@@ -163,19 +168,11 @@ export default async function DiamondDetailPage({ params, searchParams }: Diamon
         />
       </main>
 
-      {/* Footer */}
       <Footer
         settings={settings}
         footerSettings={footerSettings}
         collectionLinks={footerColNav}
         navigationLinks={footerNav}
-      />
-
-      {/* Floating WhatsApp Action */}
-      <WhatsAppButton
-        phoneNumber={settings.whatsapp_number}
-        diamondName={diamond.name}
-        variant="floating"
       />
     </div>
   );

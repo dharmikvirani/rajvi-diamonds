@@ -76,12 +76,17 @@ export default function AdminLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5">
+            <label
+              htmlFor="admin-email"
+              className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5"
+            >
               Admin Identifier / Email
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-rajvi-offWhite/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
+                id="admin-email"
+                name="email"
                 type="text"
                 placeholder="admin@rajvidiamonds.com"
                 value={email}
@@ -94,17 +99,23 @@ export default function AdminLoginPage() {
           </div>
 
           <div>
-            <label className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5">
+            <label
+              htmlFor="admin-password"
+              className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5"
+            >
               Secret Passkey
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-rajvi-offWhite/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
+                id="admin-password"
+                name="password"
                 type="password"
                 placeholder="••••••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                autoComplete="current-password"
                 className="w-full pl-10 pr-4 py-2.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[13px] font-sans text-rajvi-offWhite placeholder:text-rajvi-offWhite/40 focus:outline-none focus:border-rajvi-gold transition-colors"
               />
             </div>

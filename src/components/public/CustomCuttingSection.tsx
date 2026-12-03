@@ -1,144 +1,313 @@
-import React from 'react';
-import { Compass, Sparkles, MessageCircle, FileText, CheckCircle2 } from 'lucide-react';
-import WhatsAppButton from './WhatsAppButton';
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { MessageCircle, Mail, Copy, Check, ImagePlus } from 'lucide-react';
+import {
+  buildCustomDiamondInquiryMessage,
+  buildMailtoUrl,
+  generateWhatsAppUrl,
+} from '@/lib/utils';
+import { trackAnalyticsEvent } from '@/lib/analytics';
 
 interface CustomCuttingSectionProps {
   whatsappNumber?: string;
+  contactEmail?: string;
+  compact?: boolean;
 }
 
 export default function CustomCuttingSection({
   whatsappNumber = '',
+  contactEmail = 'rajvidiamonds@gmail.com',
+  compact = false,
 }: CustomCuttingSectionProps) {
-  const customFeatures = [
-    'Proprietary & Exclusive Silhouette Cutting (Under NDA)',
-    'Millimeter Calibrated Parcels (4 mm, 4.5 mm, 5 mm, 5.5 mm, 6 mm)',
-    'Precision Matched Pairs for Solitaire Earrings & Three-Stone Suites',
-    'Custom Layouts for High Jewellery Collars, Bracelets & Halos',
-    'Certified Conflict-Free Natural Rough Sourced Directly',
-    'Export Delivery with Full Insurance & Parcel Documentation',
-  ];
+  const [shape, setShape] = useState('');
+  const [size, setSize] = useState('');
+  const [color, setColor] = useState('');
+  const [clarity, setClarity] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [additionalRequirements, setAdditionalRequirements] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  return (
-    <section className="py-20 sm:py-28 bg-gradient-to-b from-white via-rajvi-offWhite to-white border-b border-rajvi-borderLight/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-white border border-rajvi-gold/30 rounded-sm p-8 sm:p-14 shadow-luxury relative overflow-hidden">
-          {/* Subtle decorative gold corner accent */}
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-rajvi-gold/15 to-transparent pointer-events-none" />
+  const structuredMessage = useMemo(() => {
+    return buildCustomDiamondInquiryMessage({
+      shape: shape || 'Custom Fancy Cut',
+      size: size || 'To be discussed',
+      color,
+      clarity,
+      quantity,
+      additionalRequirements,
+    });
+  }, [shape, size, color, clarity, quantity, additionalRequirements]);
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {/* Left Col: Custom Lapidary Details */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-rajvi-gold/40 bg-rajvi-offWhite text-rajvi-gold text-[11px] uppercase tracking-[0.25em] font-semibold">
-                <Compass className="w-3.5 h-3.5" />
-                <span>Bespoke Lapidary Studio</span>
-              </div>
+  const validateBeforeSend = (): boolean => {
+    if (!shape.trim()) {
+      setValidationError('Please enter the required diamond shape or silhouette.');
+      return false;
+    }
+    if (!size.trim()) {
+      setValidationError('Please specify the required millimeter size or dimensions.');
+      return false;
+    }
+    if (quantity.trim() && Number(quantity) <= 0) {
+      setValidationError('Please enter a valid positive quantity.');
+      return false;
+    }
+    setValidationError(null);
+    return true;
+  };
 
-              <h2 className="font-serif text-3xl sm:text-4xl md:text-5xl font-normal text-rajvi-textDark tracking-tight leading-tight">
-                Custom Diamond Cutting & Calibrated Parcel Manufacturing
-              </h2>
+  const whatsappUrl = useMemo(() => {
+    if (!whatsappNumber) return '';
+    return generateWhatsAppUrl({
+      phoneNumber: whatsappNumber,
+      customMessage: structuredMessage,
+    });
+  }, [whatsappNumber, structuredMessage]);
 
-              <p className="text-sm sm:text-base text-rajvi-textMuted font-light leading-relaxed">
-                Have a signature silhouette, bespoke engagement suite, or specific millimeter requirement that standard wholesale markets cannot supply?
+  const emailSubject = `Custom Diamond Inquiry - ${shape.trim() || 'Bespoke Cut'}`;
+  const emailUrl = useMemo(() => {
+    return buildMailtoUrl(contactEmail, emailSubject, structuredMessage);
+  }, [contactEmail, emailSubject, structuredMessage]);
+
+  const handleActionClick = (e: React.MouseEvent<HTMLAnchorElement>, channel: 'whatsapp' | 'email') => {
+    if (!validateBeforeSend()) {
+      e.preventDefault();
+      return;
+    }
+    trackAnalyticsEvent('custom_diamond_inquiry', {
+      channel,
+      shape: shape.trim(),
+    });
+    trackAnalyticsEvent(
+      channel === 'whatsapp' ? 'whatsapp_inquiry_click' : 'email_inquiry_click',
+      { source: 'custom_diamond_inquiry' }
+    );
+  };
+
+  const handleCopy = async () => {
+    if (!validateBeforeSend()) return;
+    try {
+      await navigator.clipboard.writeText(structuredMessage);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
+
+  const content = (
+    <div className="bg-white border border-rajvi-borderLight p-6 sm:p-10 lg:p-12">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        {/* Left Column: Editorial Introduction */}
+        <div className="lg:col-span-5 space-y-5">
+          <span className="text-[11px] uppercase tracking-[0.25em] text-rajvi-goldMuted font-semibold block">
+            Custom Diamond Requirements
+          </span>
+          <h2 className="font-serif text-3xl sm:text-4xl font-normal text-[#111111] tracking-tight leading-tight">
+            Bespoke Silhouettes &amp; Calibrated Parcels
+          </h2>
+          <p className="text-sm text-[#777777] leading-relaxed">
+            Require a specific outline, matched pair, or millimeter-calibrated parcel tailored to your jewellery setting? Specify your parameters to send a structured trade requirement directly via WhatsApp or Email.
+          </p>
+
+          <div className="border-t border-rajvi-lightGrey pt-5 space-y-3 text-xs text-[#777777]">
+            <div className="flex items-start gap-2.5">
+              <ImagePlus className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                <strong className="text-[#111111] font-medium">Reference Photos or CAD Sketches:</strong>{' '}
+                After opening WhatsApp or your email app using the buttons on the right, you can attach reference images or CAD drawings directly before sending.
               </p>
+            </div>
+            <p className="text-[11px] text-[#777777]">
+              Business Email:{' '}
+              <a
+                href={`mailto:${contactEmail}`}
+                className="text-[#111111] font-medium hover:text-rajvi-gold underline"
+              >
+                {contactEmail}
+              </a>
+            </p>
+          </div>
+        </div>
 
-              <p className="text-xs sm:text-sm text-rajvi-textDark/80 leading-relaxed font-light">
-                Our Surat lapidary studio collaborates directly with fine jewellery maisons, independent ateliers, and private designers worldwide to engineer custom fancy cut parcels tailored to exact CAD mountings.
-              </p>
+        {/* Right Column: Structured Custom Inquiry Builder */}
+        <div className="lg:col-span-7 space-y-4">
+          {validationError && (
+            <div
+              role="alert"
+              className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-sm"
+            >
+              {validationError}
+            </div>
+          )}
 
-              {/* Feature Checklist */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                {customFeatures.map((feat, idx) => (
-                  <div key={idx} className="flex items-start gap-2 text-xs text-rajvi-textDark/90">
-                    <CheckCircle2 className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
-                    <span>{feat}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="pt-4 flex flex-col sm:flex-row items-center gap-4">
-                <WhatsAppButton
-                  phoneNumber={whatsappNumber}
-                  variant="primary"
-                  className="w-full sm:w-auto px-8 py-3.5 text-center shadow-md"
-                  label="Discuss Custom Silhouette on WhatsApp"
-                  customMessage="Hello Rajvi Diamonds, I am interested in discussing a custom diamond cutting project / bespoke parcel order."
-                />
-
-                <a
-                  href="/contact"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-white border border-rajvi-borderLight hover:border-rajvi-gold text-rajvi-textDark hover:text-rajvi-gold text-xs uppercase tracking-widest font-semibold transition-colors shadow-sm"
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>Submit Custom Specs Form</span>
-                </a>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="custom-shape"
+                className="block text-[11px] uppercase tracking-wider text-[#111111] font-semibold mb-1.5"
+              >
+                Required Diamond Shape <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="custom-shape"
+                name="custom_shape"
+                type="text"
+                value={shape}
+                onChange={(e) => setShape(e.target.value)}
+                placeholder="e.g. Octagon Rose Cut, Tulip, Shield"
+                className="w-full px-3.5 py-2.5 text-xs bg-[#F7F5F0] border border-rajvi-borderLight rounded-sm text-[#111111] placeholder:text-[#777777]/70 focus:outline-none focus:border-rajvi-gold"
+              />
             </div>
 
-            {/* Right Col: Surat Workshop Credential Card */}
-            <div className="lg:col-span-5 bg-rajvi-offWhite border border-rajvi-borderLight rounded-sm p-6 sm:p-8 space-y-6">
-              <div className="flex items-center gap-3 pb-4 border-b border-rajvi-borderLight">
-                <div className="w-10 h-10 rounded-full bg-white border border-rajvi-gold/40 flex items-center justify-center text-rajvi-gold">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-serif text-lg text-rajvi-textDark font-medium">
-                    Rajvi Diamonds Studio
-                  </h4>
-                  <span className="text-[11px] text-rajvi-textMuted">Surat, Gujarat, India</span>
-                </div>
-              </div>
-
-              <div className="space-y-4 text-xs">
-                <div className="flex items-start justify-between pb-3 border-b border-rajvi-borderLight/60">
-                  <span className="text-rajvi-textMuted uppercase text-[10px] tracking-wider">
-                    Location
-                  </span>
-                  <span className="font-semibold text-rajvi-textDark text-right">
-                    Surat Diamond Hub, Gujarat
-                  </span>
-                </div>
-
-                <div className="flex items-start justify-between pb-3 border-b border-rajvi-borderLight/60">
-                  <span className="text-rajvi-textMuted uppercase text-[10px] tracking-wider">
-                    Core Specialization
-                  </span>
-                  <span className="font-semibold text-rajvi-textDark text-right">
-                    Rose Octagone, Tulip & Fancy Cuts
-                  </span>
-                </div>
-
-                <div className="flex items-start justify-between pb-3 border-b border-rajvi-borderLight/60">
-                  <span className="text-rajvi-textMuted uppercase text-[10px] tracking-wider">
-                    Millimeter Range
-                  </span>
-                  <span className="font-semibold text-rajvi-textDark text-right">
-                    4.0 mm to 6.0 mm+ Calibrated
-                  </span>
-                </div>
-
-                <div className="flex items-start justify-between pb-3 border-b border-rajvi-borderLight/60">
-                  <span className="text-rajvi-textMuted uppercase text-[10px] tracking-wider">
-                    Order Model
-                  </span>
-                  <span className="font-semibold text-rajvi-textDark text-right">
-                    Wholesale Parcels & Matched Pairs
-                  </span>
-                </div>
-
-                <div className="flex items-start justify-between">
-                  <span className="text-rajvi-textMuted uppercase text-[10px] tracking-wider">
-                    Direct Channel
-                  </span>
-                  <span className="font-semibold text-rajvi-gold text-right">
-                    WhatsApp & Verified Inquiry
-                  </span>
-                </div>
-              </div>
+            <div>
+              <label
+                htmlFor="custom-size"
+                className="block text-[11px] uppercase tracking-wider text-[#111111] font-semibold mb-1.5"
+              >
+                Required Size (mm) <span className="text-red-600">*</span>
+              </label>
+              <input
+                id="custom-size"
+                name="custom_size"
+                type="text"
+                value={size}
+                onChange={(e) => setSize(e.target.value)}
+                placeholder="e.g. 5.0 mm or 6.0 x 4.2 mm"
+                className="w-full px-3.5 py-2.5 text-xs bg-[#F7F5F0] border border-rajvi-borderLight rounded-sm text-[#111111] placeholder:text-[#777777]/70 focus:outline-none focus:border-rajvi-gold"
+              />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label
+                htmlFor="custom-color"
+                className="block text-[11px] uppercase tracking-wider text-[#111111] font-semibold mb-1.5"
+              >
+                Color
+              </label>
+              <input
+                id="custom-color"
+                name="custom_color"
+                type="text"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                placeholder="e.g. D–F or D"
+                className="w-full px-3.5 py-2.5 text-xs bg-[#F7F5F0] border border-rajvi-borderLight rounded-sm text-[#111111] placeholder:text-[#777777]/70 focus:outline-none focus:border-rajvi-gold"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="custom-clarity"
+                className="block text-[11px] uppercase tracking-wider text-[#111111] font-semibold mb-1.5"
+              >
+                Clarity
+              </label>
+              <input
+                id="custom-clarity"
+                name="custom_clarity"
+                type="text"
+                value={clarity}
+                onChange={(e) => setClarity(e.target.value)}
+                placeholder="e.g. VVS1–VS1"
+                className="w-full px-3.5 py-2.5 text-xs bg-[#F7F5F0] border border-rajvi-borderLight rounded-sm text-[#111111] placeholder:text-[#777777]/70 focus:outline-none focus:border-rajvi-gold"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="custom-quantity"
+                className="block text-[11px] uppercase tracking-wider text-[#111111] font-semibold mb-1.5"
+              >
+                Quantity
+              </label>
+              <input
+                id="custom-quantity"
+                name="custom_quantity"
+                type="number"
+                min={1}
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                placeholder="e.g. 10"
+                className="w-full px-3.5 py-2.5 text-xs bg-[#F7F5F0] border border-rajvi-borderLight rounded-sm text-[#111111] placeholder:text-[#777777]/70 focus:outline-none focus:border-rajvi-gold"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="custom-notes"
+              className="block text-[11px] uppercase tracking-wider text-[#111111] font-semibold mb-1.5"
+            >
+              Additional Requirements
+            </label>
+            <textarea
+              id="custom-notes"
+              name="custom_notes"
+              rows={3}
+              value={additionalRequirements}
+              onChange={(e) => setAdditionalRequirements(e.target.value)}
+              placeholder="Matched pair requirements, parcel tolerance, bezel depth, or delivery destination..."
+              className="w-full px-3.5 py-2.5 text-xs bg-[#F7F5F0] border border-rajvi-borderLight rounded-sm text-[#111111] placeholder:text-[#777777]/70 focus:outline-none focus:border-rajvi-gold"
+            />
+          </div>
+
+          <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => handleActionClick(e, 'whatsapp')}
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-[#111111] hover:bg-[#24221E] text-white text-xs uppercase tracking-wider font-semibold rounded-sm transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 text-[#25D366]" />
+                <span>WhatsApp Inquiry</span>
+              </a>
+            )}
+
+            <a
+              href={emailUrl}
+              onClick={(e) => handleActionClick(e, 'email')}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-rajvi-gold hover:bg-rajvi-goldLight text-[#111111] text-xs uppercase tracking-wider font-semibold rounded-sm transition-colors"
+            >
+              <Mail className="w-4 h-4" />
+              <span>Email Inquiry</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3.5 bg-[#F7F5F0] border border-rajvi-borderLight hover:border-rajvi-gold text-[#111111] text-xs uppercase tracking-wider font-medium rounded-sm transition-colors"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-4 h-4 text-emerald-600" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4 text-rajvi-gold" />
+                  <span>Copy Inquiry</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       </div>
+    </div>
+  );
+
+  if (compact) {
+    return content;
+  }
+
+  return (
+    <section className="py-20 sm:py-24 bg-[#F7F5F0] border-t border-rajvi-borderLight">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">{content}</div>
     </section>
   );
 }
