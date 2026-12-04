@@ -1,5 +1,7 @@
 import { MetadataRoute } from 'next';
-import { getAllDiamondsAdmin, getCategories } from '@/lib/db';
+import { getDiamonds } from '@/lib/db';
+
+export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
@@ -40,15 +42,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   // Dynamic diamond cut routes
-  const diamonds = await getAllDiamondsAdmin();
-  const diamondRoutes: MetadataRoute.Sitemap = diamonds
-    .filter((d) => d.is_active)
-    .map((diamond) => ({
-      url: `${siteUrl}/collections/${diamond.slug}`,
-      lastModified: new Date(diamond.updated_at || now),
-      changeFrequency: 'weekly',
-      priority: 0.85,
-    }));
+  const diamonds = await getDiamonds();
+  const diamondRoutes: MetadataRoute.Sitemap = diamonds.map((diamond) => ({
+    url: `${siteUrl}/collections/${diamond.slug}`,
+    lastModified: new Date(diamond.updated_at || now),
+    changeFrequency: 'weekly',
+    priority: 0.85,
+  }));
 
   return [...staticRoutes, ...diamondRoutes];
 }

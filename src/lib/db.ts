@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { createAdminClient, createClient, isSupabaseConfigured } from './supabase';
@@ -76,13 +77,15 @@ function getDefaultStoreData(): LocalStoreData {
 }
 
 let inMemoryCache: LocalStoreData | null = null;
+let cachedStoreVersion: string | undefined;
 
 function readLocalStore(): LocalStoreData {
-  if (inMemoryCache) {
-    return inMemoryCache;
-  }
   try {
-    if (fs.existsSync(LOCAL_STORE_PATH)) {
+    const stats = fs.statSync(LOCAL_STORE_PATH, { throwIfNoEntry: false });
+    if (stats) {
+      const version = `${stats.ino}:${stats.mtimeMs}:${stats.size}`;
+      if (inMemoryCache && cachedStoreVersion === version) return inMemoryCache;
+
       const content = fs.readFileSync(LOCAL_STORE_PATH, 'utf-8');
       if (content && content.trim()) {
         const parsed = JSON.parse(content);
@@ -102,29 +105,36 @@ function readLocalStore(): LocalStoreData {
           seoSettings: { ...initialSeoSettings, ...(parsed.seoSettings || {}) },
         };
         inMemoryCache = store;
+        cachedStoreVersion = version;
         return store;
       }
     }
   } catch (error) {
     console.error('Error reading .local-db.json, using fallback:', error);
-    if (inMemoryCache) {
-      return inMemoryCache;
-    }
   }
+  if (inMemoryCache) return inMemoryCache;
 
   const defaultStore = getDefaultStoreData();
   writeLocalStore(defaultStore);
-  inMemoryCache = defaultStore;
   return defaultStore;
 }
 
-function writeLocalStore(store: LocalStoreData): void {
+function writeLocalStore(store: LocalStoreData, requirePersistence = false): void {
+  const temporaryPath = `${LOCAL_STORE_PATH}.${randomUUID()}.tmp`;
   try {
-    inMemoryCache = store;
-    fs.writeFileSync(LOCAL_STORE_PATH, JSON.stringify(store, null, 2), 'utf-8');
+    fs.writeFileSync(temporaryPath, JSON.stringify(store, null, 2), { mode: 0o600 });
+    fs.renameSync(temporaryPath, LOCAL_STORE_PATH);
+    cachedStoreVersion = undefined;
   } catch (error) {
+    try {
+      fs.rmSync(temporaryPath, { force: true });
+    } catch (cleanupError) {
+      console.error('Error removing temporary local database file:', cleanupError);
+    }
     console.error('Error writing .local-db.json:', error);
+    if (requirePersistence) throw error;
   }
+  inMemoryCache = store;
 }
 
 function sortImages(images: DiamondImage[]): DiamondImage[] {
@@ -143,14 +153,20 @@ function sortSizes(sizes: DiamondSize[]): DiamondSize[] {
 
 export function formatDiamondRow(d: any): Diamond {
   if (!d) return d;
+  const { diamond_images: relatedImages, ...row } = d;
   const specs = d.specifications || {};
 
   // Find images: prefer relational diamond_images, fallback to JSONB
   const jsonbImages: any[] = Array.isArray(d.images) ? d.images : [];
-  const relationalImages: any[] = Array.isArray(d.diamond_images) ? d.diamond_images : [];
+  const relationalImages: any[] = Array.isArray(relatedImages) ? relatedImages : [];
   const baseImages = relationalImages.length > 0 ? relationalImages : jsonbImages;
 
   // Enrich images with view_tag if present in jsonb
+  const storedCover = jsonbImages.find((image) => image.is_primary);
+  const hasDuplicateCovers = baseImages.filter((image) => image.is_primary).length > 1;
+  const recoveredCover = hasDuplicateCovers && storedCover
+    ? baseImages.find((image) => image.image_url === storedCover.image_url)
+    : undefined;
   const enrichedImages = baseImages.map((img: any, idx: number) => {
     const matchingJson = jsonbImages.find(
       (j: any) => j.image_url === img.image_url || (j.id && j.id === img.id)
@@ -161,9 +177,9 @@ export function formatDiamondRow(d: any): Diamond {
       image_url: img.image_url,
       cloudinary_public_id: img.cloudinary_public_id || null,
       alt_text: img.alt_text || d.name || '',
-      is_primary: Boolean(img.is_primary ?? idx === 0),
+      is_primary: recoveredCover ? img === recoveredCover : Boolean(img.is_primary ?? idx === 0),
       display_order: img.display_order ?? idx + 1,
-      view_tag: img.view_tag || matchingJson?.view_tag || 'general',
+      view_tag: (img.view_tag !== 'general' && img.view_tag) || matchingJson?.view_tag || 'general',
       created_at: img.created_at || new Date().toISOString(),
     };
   });
@@ -233,7 +249,7 @@ export function formatDiamondRow(d: any): Diamond {
   const spin360Url = d.spin_360_url || specs.spin_360_url || null;
 
   return {
-    ...d,
+    ...row,
     available_colors: availableColors,
     available_clarities: availableClarities,
     availability_status: availabilityStatus,
@@ -373,7 +389,7 @@ export async function getDiamonds(filters?: FilterParams): Promise<Diamond[]> {
   if (supabase) {
     let query = supabase
       .from('diamonds')
-      .select('*, category:categories(*), images:diamond_images(*), sizes:diamond_sizes(*)')
+      .select('*, category:categories(*), diamond_images(*), sizes:diamond_sizes(*)')
       .eq('is_active', true);
 
     if (filters?.featured) {
@@ -394,7 +410,7 @@ export async function getDiamonds(filters?: FilterParams): Promise<Diamond[]> {
 
     const { data, error } = await query.order('display_order', { ascending: true });
 
-    if (!error && data && data.length > 0) {
+    if (!error && data) {
       let items: Diamond[] = data.map(formatDiamondRow);
 
       if (filters?.color && filters.color !== 'all') {
@@ -515,7 +531,7 @@ export async function getAllDiamondsAdmin(): Promise<Diamond[]> {
   if (supabase) {
     const { data, error } = await supabase
       .from('diamonds')
-      .select('*, category:categories(*), images:diamond_images(*), sizes:diamond_sizes(*)')
+      .select('*, category:categories(*), diamond_images(*), sizes:diamond_sizes(*)')
       .order('display_order', { ascending: true });
 
     if (!error && data) {
@@ -534,14 +550,12 @@ export async function getDiamondBySlug(slug: string): Promise<Diamond | null> {
   if (supabase) {
     const { data, error } = await supabase
       .from('diamonds')
-      .select('*, category:categories(*), images:diamond_images(*), sizes:diamond_sizes(*)')
+      .select('*, category:categories(*), diamond_images(*), sizes:diamond_sizes(*)')
       .eq('slug', slug)
       .eq('is_active', true)
-      .single();
+      .maybeSingle();
 
-    if (!error && data) {
-      return formatDiamondRow(data);
-    }
+    if (!error) return data ? formatDiamondRow(data) : null;
   }
 
   const store = readLocalStore();
@@ -559,7 +573,7 @@ export async function getDiamondByIdAdmin(id: string): Promise<Diamond | null> {
   if (supabase) {
     const { data, error } = await supabase
       .from('diamonds')
-      .select('*, category:categories(*), images:diamond_images(*), sizes:diamond_sizes(*)')
+      .select('*, category:categories(*), diamond_images(*), sizes:diamond_sizes(*)')
       .eq('id', id)
       .single();
 
@@ -581,267 +595,150 @@ export async function getDiamondByIdAdmin(id: string): Promise<Diamond | null> {
 export async function saveDiamond(diamondData: Partial<Diamond>): Promise<Diamond> {
   const supabase = createAdminClient();
   const now = new Date().toISOString();
-
-  const rawSavedVideos = Array.isArray(diamondData.video_urls)
-    ? diamondData.video_urls
-    : Array.isArray(diamondData.specifications?.video_urls)
-    ? diamondData.specifications.video_urls
-    : [];
-
-  const cleanedVideos: DiamondVideo[] = rawSavedVideos
-    .filter((v: any) => v && typeof v.url === 'string' && v.url.trim() !== '')
-    .map((v: any, idx: number) => ({
-      id: v.id || `vid-${Date.now()}-${idx}`,
-      url: v.url.trim(),
-      title: typeof v.title === 'string' ? v.title.trim() : '',
-      public_id: v.public_id || null,
-      display_order: idx + 1,
+  const specs = diamondData.specifications || {};
+  const colors = diamondData.available_colors ?? specs.available_colors ??
+    diamondData.color?.split(',').map((color) => color.trim()).filter(Boolean);
+  const clarities = diamondData.available_clarities ?? specs.available_clarities ??
+    diamondData.clarity?.split(',').map((clarity) => clarity.trim()).filter(Boolean);
+  const rawVideos = diamondData.video_urls ?? specs.video_urls;
+  const videos = rawVideos
+    ?.filter((video) => typeof video?.url === 'string' && video.url.trim())
+    .map((video, index) => ({
+      id: video.id || randomUUID(),
+      url: video.url.trim(),
+      title: video.title?.trim() || '',
+      public_id: video.public_id || null,
+      display_order: index + 1,
     }));
+  const videoUrl = videos?.[0]?.url || (
+    diamondData.video_url !== undefined ? diamondData.video_url : specs.video_url
+  ) || (rawVideos ? null : undefined);
+  const spinUrl = diamondData.spin_360_url !== undefined ? diamondData.spin_360_url : specs.spin_360_url;
+  const availability = diamondData.availability_status ?? specs.availability_status;
 
-  const primaryVideoUrl =
-    cleanedVideos[0]?.url ||
-    diamondData.video_url ||
-    diamondData.specifications?.video_url ||
-    null;
+  const primaryIndex = diamondData.images?.findIndex((image) => image.is_primary) ?? -1;
+  const images = diamondData.images?.map((image, index) => ({
+    ...image,
+    alt_text: image.alt_text || diamondData.name || '',
+    cloudinary_public_id: image.cloudinary_public_id || null,
+    is_primary: index === Math.max(0, primaryIndex),
+    display_order: image.display_order ?? index + 1,
+    view_tag: image.view_tag || 'general',
+  }));
+  const seenSizes = new Set<number>();
+  const sizes = diamondData.sizes?.map((size, index) => {
+    const sizeMm = Math.round(Number(size.size_mm) * 100) / 100;
+    if (!Number.isFinite(sizeMm) || sizeMm <= 0 || sizeMm >= 10000) {
+      throw new Error('Enter a size from 0.01 to 9999.99 mm.');
+    }
+    if (seenSizes.has(sizeMm)) {
+      throw new Error(`Size ${sizeMm} mm already exists for this diamond cut.`);
+    }
+    seenSizes.add(sizeMm);
+    return {
+      ...size,
+      size_mm: sizeMm,
+      is_available: size.is_available ?? true,
+      display_order: size.display_order ?? index + 1,
+    };
+  });
 
-  // Merge specifications with multi-variant options
-  const mergedSpecs = {
-    ...(diamondData.specifications || {}),
-    available_colors:
-      diamondData.available_colors ||
-      diamondData.specifications?.available_colors ||
-      (diamondData.color ? [diamondData.color] : []),
-    available_clarities:
-      diamondData.available_clarities ||
-      diamondData.specifications?.available_clarities ||
-      (diamondData.clarity ? [diamondData.clarity] : []),
-    availability_status:
-      diamondData.availability_status ||
-      diamondData.specifications?.availability_status ||
-      'Available',
-    video_url: primaryVideoUrl,
-    video_urls: cleanedVideos,
-    spin_360_url: diamondData.spin_360_url || diamondData.specifications?.spin_360_url || null,
+  const fields = {
+    ...(!diamondData.id && {
+      category_id: null,
+      name: 'New Diamond Cut',
+      slug: `cut-${Date.now()}`,
+      short_description: '',
+      description: '',
+      shape: 'Fancy Cut',
+      available_colors: [],
+      available_clarities: [],
+      availability_status: 'Available',
+      is_featured: false,
+      is_active: true,
+      seo_title: '',
+      seo_description: '',
+      display_order: 0,
+    }),
+    ...Object.fromEntries(Object.entries({
+      category_id: diamondData.category_id === '' ? null : diamondData.category_id,
+      name: diamondData.name,
+      slug: diamondData.slug,
+      short_description: diamondData.short_description,
+      description: diamondData.description,
+      shape: diamondData.shape,
+      color: colors ? colors[0] ?? null : diamondData.color,
+      clarity: clarities ? clarities[0] ?? null : diamondData.clarity,
+      available_colors: colors,
+      available_clarities: clarities,
+      availability_status: availability,
+      video_url: videoUrl,
+      is_featured: diamondData.is_featured,
+      is_active: diamondData.is_active,
+      seo_title: diamondData.seo_title,
+      seo_description: diamondData.seo_description,
+      display_order: diamondData.display_order,
+    }).filter(([, value]) => value !== undefined)),
   };
-
-  const primaryColor =
-    diamondData.color ||
-    (mergedSpecs.available_colors && mergedSpecs.available_colors[0]) ||
-    null;
-  const primaryClarity =
-    diamondData.clarity ||
-    (mergedSpecs.available_clarities && mergedSpecs.available_clarities[0]) ||
-    null;
+  const specifications = {
+    ...specs,
+    ...(colors !== undefined && { available_colors: colors }),
+    ...(clarities !== undefined && { available_clarities: clarities }),
+    ...(availability !== undefined && { availability_status: availability }),
+    ...(videos !== undefined && { video_urls: videos }),
+    ...(videoUrl !== undefined && { video_url: videoUrl }),
+    ...(spinUrl !== undefined && { spin_360_url: spinUrl }),
+  };
 
   if (supabase) {
-    let savedId = diamondData.id;
+    const { data, error } = await supabase.rpc('save_diamond_with_details', {
+      p_id: diamondData.id || null,
+      p_diamond: { ...fields, specifications },
+      p_images: images ?? null,
+      p_sizes: sizes ?? null,
+    });
 
-    // 1. Upsert diamonds record in Supabase
-    if (diamondData.id) {
-      const { data, error } = await supabase
-        .from('diamonds')
-        .update({
-          category_id: diamondData.category_id || null,
-          name: diamondData.name,
-          product_name: diamondData.name,
-          slug: diamondData.slug,
-          short_description: diamondData.short_description || '',
-          description: diamondData.description || '',
-          shape: diamondData.shape,
-          diamond_shape: diamondData.shape,
-          color: primaryColor,
-          clarity: primaryClarity,
-          purity: primaryClarity,
-          specifications: mergedSpecs,
-          is_featured: diamondData.is_featured ?? false,
-          is_active: diamondData.is_active ?? true,
-          seo_title: diamondData.seo_title,
-          seo_description: diamondData.seo_description,
-          display_order: diamondData.display_order ?? 0,
-          images: Array.isArray(diamondData.images) ? diamondData.images : [],
-          updated_at: now,
-        })
-        .eq('id', diamondData.id)
-        .select()
-        .single();
-
-      if (error) {
-        console.error('Error updating diamond in Supabase:', error);
-        throw new Error(error.message);
-      }
-      if (data) savedId = data.id;
-    } else {
-      const { data, error } = await supabase
-        .from('diamonds')
-        .insert({
-          category_id: diamondData.category_id || null,
-          name: diamondData.name || 'New Diamond Cut',
-          product_name: diamondData.name || 'New Diamond Cut',
-          slug: diamondData.slug || `cut-${Date.now()}`,
-          short_description: diamondData.short_description || '',
-          description: diamondData.description || '',
-          shape: diamondData.shape || 'Fancy Cut',
-          diamond_shape: diamondData.shape || 'Fancy Cut',
-          color: primaryColor,
-          clarity: primaryClarity,
-          purity: primaryClarity,
-          specifications: mergedSpecs,
-          is_featured: diamondData.is_featured ?? false,
-          is_active: diamondData.is_active ?? true,
-          seo_title: diamondData.seo_title || '',
-          seo_description: diamondData.seo_description || '',
-          display_order: diamondData.display_order ?? 0,
-          images: Array.isArray(diamondData.images) ? diamondData.images : [],
-          created_at: now,
-          updated_at: now,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        console.error('Error inserting diamond in Supabase:', error);
-        throw new Error(error.message);
-      }
-      if (data) savedId = data.id;
+    if (error || !data?.diamond) {
+      throw new Error(error?.message || 'The diamond could not be saved.');
     }
 
-    // 2. Synchronize diamond_images in Supabase
-    if (savedId && Array.isArray(diamondData.images)) {
-      // Find old images to track replaced Cloudinary public IDs
-      const { data: existingImages } = await supabase
-        .from('diamond_images')
-        .select('cloudinary_public_id')
-        .eq('diamond_id', savedId);
+    const saved = formatDiamondRow(data.diamond);
+    await Promise.all((data.removed_image_ids as string[]).map(deleteCloudinaryImage));
 
-      const oldPublicIds = new Set(
-        (existingImages || [])
-          .map((img: any) => img.cloudinary_public_id)
-          .filter(Boolean)
-      );
-
-      const newPublicIds = new Set(
-        diamondData.images
-          .map((img) => img.cloudinary_public_id)
-          .filter(Boolean)
-      );
-
-      // Delete existing rows for this diamond in Supabase
-      await supabase.from('diamond_images').delete().eq('diamond_id', savedId);
-
-      // Insert fresh image rows
-      if (diamondData.images.length > 0) {
-        const imageRows = diamondData.images.map((img, idx) => ({
-          diamond_id: savedId,
-          image_url: img.image_url,
-          cloudinary_public_id: img.cloudinary_public_id || null,
-          alt_text: img.alt_text || diamondData.name || '',
-          is_primary: idx === 0 ? true : Boolean(img.is_primary),
-          display_order: img.display_order ?? idx + 1,
-          created_at: now,
-        }));
-
-        const { error: insertImgErr } = await supabase.from('diamond_images').insert(imageRows);
-        if (insertImgErr) {
-          console.error('Error inserting diamond_images:', insertImgErr);
-        }
-      }
-
-      // Safe cleanup of replaced Cloudinary images (only AFTER new records are saved)
-      Array.from(oldPublicIds).forEach((oldId) => {
-        if (!newPublicIds.has(oldId)) {
-          deleteCloudinaryImage(oldId).catch((e) =>
-            console.error('Cloudinary cleanup error for replaced image:', e)
-          );
-        }
-      });
-    }
-
-    // 3. Synchronize diamond_sizes in Supabase
-    if (savedId && Array.isArray(diamondData.sizes)) {
-      await supabase.from('diamond_sizes').delete().eq('diamond_id', savedId);
-
-      if (diamondData.sizes.length > 0) {
-        const sizeRows = diamondData.sizes.map((s, idx) => ({
-          diamond_id: savedId,
-          size_mm: Number(s.size_mm),
-          is_available: s.is_available ?? true,
-          display_order: s.display_order ?? idx + 1,
-          created_at: now,
-          updated_at: now,
-        }));
-
-        const { error: sizeErr } = await supabase.from('diamond_sizes').insert(sizeRows);
-        if (sizeErr) {
-          console.error('Error inserting diamond_sizes:', sizeErr);
-        }
-      }
-    }
-
-    // 4. Fetch the complete updated diamond with all relations
-    const { data: fullDiamond, error: fetchErr } = await supabase
-      .from('diamonds')
-      .select('*, category:categories(*), images:diamond_images(*), sizes:diamond_sizes(*)')
-      .eq('id', savedId)
-      .single();
-
-    if (!fetchErr && fullDiamond) {
-      const formatted: Diamond = formatDiamondRow(fullDiamond);
-
-      // Also sync to local store cache
-      const store = readLocalStore();
-      const localIdx = store.diamonds.findIndex((d) => d.id === savedId);
-      if (localIdx >= 0) {
-        store.diamonds[localIdx] = formatted;
-      } else {
-        store.diamonds.push(formatted);
-      }
-      writeLocalStore(store);
-
-      return formatted;
-    }
+    const store = readLocalStore();
+    writeLocalStore({ ...store, diamonds: [
+      ...store.diamonds.filter((diamond) => diamond.id !== saved.id),
+      saved,
+    ] });
+    return saved;
   }
 
-  // Local persistent fallback
+  if (isSupabaseConfigured()) throw new Error('The catalogue database is unavailable.');
+
   const store = readLocalStore();
-  if (diamondData.id) {
-    const idx = store.diamonds.findIndex((d) => d.id === diamondData.id);
-    if (idx >= 0) {
-      store.diamonds[idx] = {
-        ...store.diamonds[idx],
-        ...diamondData,
-        images: sortImages(diamondData.images || store.diamonds[idx].images || []),
-        sizes: sortSizes(diamondData.sizes || store.diamonds[idx].sizes || []),
-        updated_at: now,
-      } as Diamond;
-      writeLocalStore(store);
-      return store.diamonds[idx];
-    }
-  }
-
-  const newDiamond: Diamond = {
-    id: diamondData.id || `diamond-${Date.now()}`,
-    category_id: diamondData.category_id || null,
-    name: diamondData.name || 'New Diamond Cut',
-    slug: diamondData.slug || `cut-${Date.now()}`,
-    short_description: diamondData.short_description || '',
-    description: diamondData.description || '',
-    shape: diamondData.shape || 'Fancy Cut',
-    color: diamondData.color ?? null,
-    clarity: diamondData.clarity ?? null,
-    specifications: diamondData.specifications || {},
-    is_featured: diamondData.is_featured ?? false,
-    is_active: diamondData.is_active ?? true,
-    seo_title: diamondData.seo_title || '',
-    seo_description: diamondData.seo_description || '',
-    display_order: diamondData.display_order ?? store.diamonds.length + 1,
-    images: sortImages(diamondData.images || []),
-    sizes: sortSizes(diamondData.sizes || []),
-    created_at: now,
+  const existing = store.diamonds.find((diamond) => diamond.id === diamondData.id);
+  if (diamondData.id && !existing) throw new Error('Diamond not found.');
+  const id = existing?.id ?? randomUUID();
+  const saved = formatDiamondRow({
+    ...existing,
+    ...fields,
+    id,
+    display_order: diamondData.display_order ?? existing?.display_order ?? store.diamonds.length + 1,
+    specifications: { ...existing?.specifications, ...specifications },
+    ...(spinUrl !== undefined && { spin_360_url: spinUrl }),
+    ...(videos !== undefined && { video_urls: videos }),
+    images: (images ?? existing?.images ?? []).map((image) => ({ ...image, diamond_id: id })),
+    sizes: (sizes ?? existing?.sizes ?? []).map((size) => ({ ...size, diamond_id: id })),
+    created_at: existing?.created_at ?? now,
     updated_at: now,
-  };
-  store.diamonds.push(newDiamond);
-  writeLocalStore(store);
-  return newDiamond;
+  });
+  writeLocalStore({
+    ...store,
+    diamonds: existing
+      ? store.diamonds.map((diamond) => diamond.id === id ? saved : diamond)
+      : [...store.diamonds, saved],
+  }, true);
+  return saved;
 }
 
 export async function deleteDiamond(id: string): Promise<boolean> {
@@ -988,7 +885,7 @@ export async function submitInquiry(data: {
   message: string;
 }): Promise<Inquiry> {
   const now = new Date().toISOString();
-  const supabase = createAdminClient() || createClient();
+  const supabase = createAdminClient();
 
   if (supabase) {
     const { data: inserted, error } = await supabase
@@ -1000,6 +897,7 @@ export async function submitInquiry(data: {
         company_name: data.company_name || null,
         inquiry_type: data.inquiry_type,
         diamond_id: data.diamond_id || null,
+        diamond_name: data.diamond_name || null,
         selected_size: data.selected_size || null,
         selected_color: data.selected_color || null,
         selected_clarity: data.selected_clarity || null,
@@ -1011,14 +909,17 @@ export async function submitInquiry(data: {
       .select()
       .single();
 
-    if (!error && inserted) {
-      return inserted as Inquiry;
+    if (error || !inserted) {
+      throw new Error('Could not save inquiry to Supabase.', { cause: error });
     }
+    return inserted as Inquiry;
   }
+
+  if (isSupabaseConfigured()) throw new Error('The inquiry database is unavailable.');
 
   const store = readLocalStore();
   const newInq: Inquiry = {
-    id: `inq-${Date.now()}`,
+    id: randomUUID(),
     full_name: data.full_name,
     email: data.email,
     phone: data.phone,
@@ -1035,8 +936,7 @@ export async function submitInquiry(data: {
     created_at: now,
     updated_at: now,
   };
-  store.inquiries.unshift(newInq);
-  writeLocalStore(store);
+  writeLocalStore({ ...store, inquiries: [newInq, ...store.inquiries] }, true);
   return newInq;
 }
 
@@ -1512,10 +1412,9 @@ export async function deleteDiamondClarity(id: string): Promise<boolean> {
 // ==============================================================================
 
 // Helper to persist CMS setting in Supabase
-async function persistCmsSetting(key: string, value: any): Promise<void> {
-  const supabase = createAdminClient();
+async function persistCmsSetting(key: string, value: any, supabase = createAdminClient()): Promise<void> {
   if (supabase) {
-    await supabase
+    const { error } = await supabase
       .from('site_settings')
       .upsert(
         {
@@ -1525,6 +1424,7 @@ async function persistCmsSetting(key: string, value: any): Promise<void> {
         },
         { onConflict: 'setting_key' }
       );
+    if (error) throw new Error(error.message);
   }
 }
 
@@ -1532,7 +1432,8 @@ async function persistCmsSetting(key: string, value: any): Promise<void> {
 
 export async function getCmsSections(
   pageSlug: string = 'home',
-  includeDrafts: boolean = false
+  includeDrafts: boolean = false,
+  includeInactive = includeDrafts
 ): Promise<CmsSection[]> {
   let sections: CmsSection[] = [];
   const supabase = createClient();
@@ -1556,10 +1457,10 @@ export async function getCmsSections(
 
   // Filter by page_slug
   let filtered = sections.filter((s) => (s.page_slug || 'home') === pageSlug);
+  if (!includeInactive) filtered = filtered.filter((s) => s.is_active);
 
   // If public view, only return active sections and published content
   if (!includeDrafts) {
-    filtered = filtered.filter((s) => s.is_active);
     // Return clean published fields without draft overrides
     return filtered
       .map((s) => {
@@ -1892,91 +1793,84 @@ export async function reorderWebsiteNavigation(orderedIds: string[]): Promise<bo
 
 // ----------------- 3. Brand Media Gallery -----------------
 
-export async function getCmsGallery(includeInactive: boolean = false): Promise<CmsGalleryItem[]> {
-  let gallery: CmsGalleryItem[] = [];
-  const supabase = createClient();
-
+async function readCmsGallery(supabase: ReturnType<typeof createClient>): Promise<CmsGalleryItem[]> {
   if (supabase) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('site_settings')
       .select('setting_value')
       .eq('setting_key', 'cms_gallery')
-      .single();
+      .maybeSingle();
 
-    if (data && Array.isArray(data.setting_value)) {
-      gallery = data.setting_value;
-    }
+    if (error) throw new Error(error.message);
+    if (Array.isArray(data?.setting_value)) return data.setting_value;
   }
+  return readLocalStore().gallery;
+}
 
-  if (!gallery || gallery.length === 0) {
-    const store = readLocalStore();
-    gallery = store.gallery || initialCmsGallery;
+export async function getCmsGallery(includeInactive = false): Promise<CmsGalleryItem[]> {
+  const gallery = await readCmsGallery(createClient()).catch((error) => {
+    console.error('Error loading CMS gallery:', error);
+    return readLocalStore().gallery;
+  });
+
+  return gallery
+    .filter((item) => includeInactive || item.is_active)
+    .sort((a, b) => a.display_order - b.display_order);
+}
+
+async function storeCmsGallery(gallery: CmsGalleryItem[]): Promise<void> {
+  const supabase = createAdminClient();
+  if (!supabase && isSupabaseConfigured()) {
+    throw new Error('The gallery database is unavailable.');
   }
-
-  if (!includeInactive) {
-    gallery = gallery.filter((g) => g.is_active);
-  }
-
-  return gallery.sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+  await persistCmsSetting('cms_gallery', gallery, supabase);
+  writeLocalStore({ ...readLocalStore(), gallery }, !supabase);
 }
 
 export async function saveCmsGalleryItem(
   item: Partial<CmsGalleryItem>
 ): Promise<CmsGalleryItem> {
-  const store = readLocalStore();
-  const id = item.id || `gal-${Date.now()}`;
+  const gallery = await readCmsGallery(createAdminClient());
+  const existing = gallery.find((entry) => entry.id === item.id);
   const now = new Date().toISOString();
-
-  const idx = store.gallery.findIndex((g) => g.id === id);
-  const newItem: CmsGalleryItem = {
-    id,
-    image_url: item.image_url || '',
-    cloudinary_public_id: item.cloudinary_public_id || null,
-    caption: item.caption || '',
-    alt_text: item.alt_text || '',
-    category: item.category || 'general',
-    display_order: item.display_order ?? store.gallery.length + 1,
-    is_active: item.is_active ?? true,
-    created_at: item.created_at || now,
+  const saved: CmsGalleryItem = {
+    id: item.id || randomUUID(),
+    image_url: item.image_url ?? existing?.image_url ?? '',
+    cloudinary_public_id: item.cloudinary_public_id ?? existing?.cloudinary_public_id ?? null,
+    caption: item.caption ?? existing?.caption ?? '',
+    alt_text: item.alt_text ?? existing?.alt_text ?? '',
+    category: item.category ?? existing?.category ?? 'general',
+    display_order: item.display_order ?? existing?.display_order ??
+      Math.max(0, ...gallery.map((entry) => entry.display_order)) + 1,
+    is_active: item.is_active ?? existing?.is_active ?? true,
+    created_at: existing?.created_at ?? now,
     updated_at: now,
   };
+  if (!saved.image_url.trim()) throw new Error('A gallery image is required.');
 
-  if (idx !== -1) {
-    store.gallery[idx] = { ...store.gallery[idx], ...newItem };
-  } else {
-    store.gallery.push(newItem);
-  }
-
-  writeLocalStore(store);
-  await persistCmsSetting('cms_gallery', store.gallery);
-  return newItem;
+  await storeCmsGallery(existing
+    ? gallery.map((entry) => entry.id === existing.id ? saved : entry)
+    : [...gallery, saved]);
+  return saved;
 }
 
 export async function deleteCmsGalleryItem(id: string): Promise<boolean> {
-  const store = readLocalStore();
-  const target = store.gallery.find((g) => g.id === id);
+  const gallery = await readCmsGallery(createAdminClient());
+  const target = gallery.find((item) => item.id === id);
+  await storeCmsGallery(gallery.filter((item) => item.id !== id));
 
   if (target?.cloudinary_public_id) {
     await deleteCloudinaryImage(target.cloudinary_public_id);
   }
-
-  store.gallery = store.gallery.filter((g) => g.id !== id);
-  writeLocalStore(store);
-  await persistCmsSetting('cms_gallery', store.gallery);
   return true;
 }
 
 export async function reorderCmsGallery(orderedIds: string[]): Promise<boolean> {
-  const store = readLocalStore();
-  store.gallery = store.gallery.map((item) => {
-    const newIdx = orderedIds.indexOf(item.id);
-    if (newIdx !== -1) {
-      return { ...item, display_order: newIdx + 1 };
-    }
-    return item;
-  });
-  writeLocalStore(store);
-  await persistCmsSetting('cms_gallery', store.gallery);
+  const gallery = await readCmsGallery(createAdminClient());
+  await storeCmsGallery(gallery.map((item) => {
+    const index = orderedIds.indexOf(item.id);
+    return index === -1 ? item : { ...item, display_order: index + 1 };
+  }));
   return true;
 }
 

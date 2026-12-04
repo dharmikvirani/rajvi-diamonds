@@ -78,7 +78,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     getSiteSettings(),
     getCategories(),
     getDiamonds({ featured: true }),
-    getCmsSections('home', isPreview),
+    getCmsSections('home', isPreview, true),
     getHeaderSettings(),
     getWebsiteNavigation('header'),
     getFooterSettings(),
@@ -122,7 +122,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       />
 
       {/* Dynamic Modular Homepage Sections */}
-      {cmsSections.map((sec) => {
+      {cmsSections.filter((section) => isPreview || section.is_active).map((sec) => {
         switch (sec.section_key) {
           case 'hero': {
             const heroHeading =

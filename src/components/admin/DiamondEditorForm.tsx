@@ -50,8 +50,6 @@ export default function DiamondEditorForm({
     slug: initialDiamond?.slug || '',
     category_id: initialDiamond?.category_id || (categories[0]?.id || ''),
     shape: initialDiamond?.shape || '',
-    color: initialDiamond?.color || '',
-    clarity: initialDiamond?.clarity || '',
     short_description: initialDiamond?.short_description || '',
     description: initialDiamond?.description || '',
     is_featured: initialDiamond?.is_featured ?? false,
@@ -527,7 +525,6 @@ export default function DiamondEditorForm({
       const data = await res.json();
       if (data.success && data.data) {
         setColorsList((prev) => [...prev, data.data]);
-        setFormData((prev) => ({ ...prev, color: data.data.name }));
         setNewColorName('');
         setShowAddColorModal(false);
       }
@@ -560,7 +557,6 @@ export default function DiamondEditorForm({
       const data = await res.json();
       if (data.success && data.data) {
         setClaritiesList((prev) => [...prev, data.data]);
-        setFormData((prev) => ({ ...prev, clarity: data.data.name }));
         setNewClarityName('');
         setNewClarityLabel('');
         setShowAddClarityModal(false);
@@ -621,8 +617,8 @@ export default function DiamondEditorForm({
 
       const payload: Partial<Diamond> = {
         ...formData,
-        color: selectedColors[0] || (formData.color ? formData.color.trim() : null),
-        clarity: selectedClarities[0] || (formData.clarity ? formData.clarity.trim() : null),
+        color: selectedColors[0] ?? null,
+        clarity: selectedClarities[0] ?? null,
         available_colors: selectedColors,
         available_clarities: selectedClarities,
         availability_status: availabilityStatus,

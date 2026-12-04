@@ -229,8 +229,8 @@ export default function NavigationClient({
             <label className="block text-xs font-sans uppercase tracking-wider text-rajvi-offWhite/80">
               Header Logo Artwork
             </label>
-            <div className="flex items-center gap-4">
-              <div className="h-16 w-44 bg-[#0D0C0A] border border-rajvi-borderDark rounded-sm flex items-center justify-center p-2 relative overflow-hidden">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+              <div className="h-16 w-44 max-w-full shrink-0 bg-[#0D0C0A] border border-rajvi-borderDark rounded-sm flex items-center justify-center p-2 relative overflow-hidden">
                 <Image
                   src={headerSettings.logo_url || '/rajvi-diamonds-logo-light.png'}
                   alt="Brand Logo"
@@ -240,13 +240,13 @@ export default function NavigationClient({
                 />
               </div>
 
-              <div className="space-y-1.5 flex-1">
+              <div className="w-full min-w-0 space-y-1.5 flex-1">
                 <input
                   type="file"
                   accept="image/*"
                   onChange={handleLogoUpload}
                   disabled={isUploading}
-                  className="text-xs text-white/60 file:mr-3 file:py-1.5 file:px-3 file:rounded-sm file:border-0 file:text-xs file:font-semibold file:bg-rajvi-gold file:text-rajvi-black"
+                  className="w-full text-xs text-white/60 file:mr-3 file:py-1.5 file:px-3 file:rounded-sm file:border-0 file:text-xs file:font-semibold file:bg-rajvi-gold file:text-rajvi-black"
                 />
                 <input
                   type="text"
@@ -342,7 +342,7 @@ export default function NavigationClient({
           </div>
 
           {/* Menu Location Tabs */}
-          <div className="flex items-center gap-1.5 bg-[#12110F] p-1 border border-rajvi-borderDark rounded-sm">
+          <div className="flex flex-wrap items-center gap-1.5 bg-[#12110F] p-1 border border-rajvi-borderDark rounded-sm">
             <button
               onClick={() => setActiveTab('header')}
               className={`px-3 py-1.5 text-xs font-sans uppercase tracking-wider rounded-sm transition-colors ${
@@ -383,7 +383,7 @@ export default function NavigationClient({
               key={item.id}
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm"
             >
-              <div className="flex items-center gap-3 flex-1">
+              <div className="grid min-w-0 flex-1 grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[1.5rem_minmax(0,12rem)_minmax(0,1fr)]">
                 <span className="w-6 font-mono text-xs text-rajvi-gold text-center">{idx + 1}</span>
 
                 <input
@@ -391,7 +391,7 @@ export default function NavigationClient({
                   value={item.label}
                   onChange={(e) => handleUpdateLink(item.id, { label: e.target.value })}
                   placeholder="Link Label"
-                  className="bg-[#161513] border border-rajvi-borderDark rounded-sm px-3 py-1.5 text-white text-xs font-medium w-48"
+                  className="w-full min-w-0 bg-[#161513] border border-rajvi-borderDark rounded-sm px-3 py-1.5 text-white text-xs font-medium"
                 />
 
                 <input
@@ -399,7 +399,7 @@ export default function NavigationClient({
                   value={item.href}
                   onChange={(e) => handleUpdateLink(item.id, { href: e.target.value })}
                   placeholder="Link Destination URL"
-                  className="bg-[#161513] border border-rajvi-borderDark rounded-sm px-3 py-1.5 text-white/90 text-xs flex-1 font-mono"
+                  className="col-start-2 sm:col-start-3 w-full min-w-0 bg-[#161513] border border-rajvi-borderDark rounded-sm px-3 py-1.5 text-white/90 text-xs font-mono"
                 />
               </div>
 

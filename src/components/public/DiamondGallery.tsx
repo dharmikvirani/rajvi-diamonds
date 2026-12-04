@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
 import {
   ZoomIn,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DiamondImage, DiamondVideo } from '@/lib/types';
 import DiamondVideoPlayer from './DiamondVideoPlayer';
+import PublicDialog from './PublicDialog';
 
 interface DiamondGalleryProps {
   images: DiamondImage[];
@@ -108,21 +109,6 @@ export default function DiamondGallery({
     setSelectedIndex((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
     setActiveMedia('image');
   };
-
-  useEffect(() => {
-    if (!isLightboxOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsLightboxOpen(false);
-      if (e.key === 'ArrowRight') {
-        setSelectedIndex((prev) => (prev + 1) % galleryImages.length);
-      }
-      if (e.key === 'ArrowLeft') {
-        setSelectedIndex((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isLightboxOpen, galleryImages.length]);
 
   return (
     <div className="flex flex-col space-y-4 select-none">
@@ -392,16 +378,19 @@ export default function DiamondGallery({
 
       {/* Fullscreen High-Resolution Zoom Modal */}
       {isLightboxOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4 backdrop-blur-md"
-          onClick={() => setIsLightboxOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${diamondName} fullscreen image viewer`}
+        <PublicDialog
+          className="open:flex flex-col items-center justify-center p-4 bg-black/95 backdrop-blur-md"
+          onDismiss={() => setIsLightboxOpen(false)}
+          label={`${diamondName} fullscreen image viewer`}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowRight') handleNext();
+            if (event.key === 'ArrowLeft') handlePrev();
+          }}
         >
           <button
             type="button"
             onClick={() => setIsLightboxOpen(false)}
+            data-dialog-focus
             className="absolute top-5 right-5 text-white hover:text-rajvi-gold p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors z-50"
             aria-label="Close fullscreen view"
           >
@@ -410,7 +399,6 @@ export default function DiamondGallery({
 
           <div
             className="relative max-w-5xl max-h-[80vh] w-full h-[75vh]"
-            onClick={(e) => e.stopPropagation()}
           >
             <Image
               src={currentImage.image_url}
@@ -425,7 +413,6 @@ export default function DiamondGallery({
 
           <div
             className="mt-4 flex items-center justify-between w-full max-w-4xl text-white text-xs px-4"
-            onClick={(e) => e.stopPropagation()}
           >
             <div>
               <span className="font-serif text-base text-rajvi-goldLight">{diamondName}</span>
@@ -454,7 +441,7 @@ export default function DiamondGallery({
               </div>
             )}
           </div>
-        </div>
+        </PublicDialog>
       )}
     </div>
   );

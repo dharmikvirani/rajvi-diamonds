@@ -268,7 +268,7 @@ export default function SettingsClient({
       </div>
 
       {/* Tabs Bar */}
-      <div className="flex items-center space-x-2 border-b border-rajvi-borderDark">
+      <div className="flex flex-wrap items-center gap-2 border-b border-rajvi-borderDark">
         <button
           type="button"
           onClick={() => {

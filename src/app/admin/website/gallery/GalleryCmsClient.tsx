@@ -62,7 +62,6 @@ export default function GalleryCmsClient({ initialGallery }: GalleryCmsClientPro
               caption: file.name.replace(/\.[^/.]+$/, ''),
               alt_text: file.name.replace(/\.[^/.]+$/, ''),
               category: 'general',
-              display_order: gallery.length + 1,
               is_active: true,
             },
           }),

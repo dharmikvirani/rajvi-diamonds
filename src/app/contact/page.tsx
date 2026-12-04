@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Header from '@/components/public/Header';
 import Footer from '@/components/public/Footer';
 import CustomCuttingSection from '@/components/public/CustomCuttingSection';
+import ContactForm from '@/components/public/ContactForm';
 import WhatsAppButton from '@/components/public/WhatsAppButton';
 import {
   getSiteSettings,
@@ -265,7 +266,13 @@ export default async function ContactPage() {
           </div>
         </div>
 
-        {/* Single Structured Custom Requirement Builder (WhatsApp & Email) */}
+        <section id="inquiry-form" aria-labelledby="contact-form-heading" className="max-w-3xl mx-auto scroll-mt-24 space-y-4">
+          <h2 id="contact-form-heading" className="font-serif text-3xl text-rajvi-textDark">
+            Send a trade inquiry
+          </h2>
+          <ContactForm whatsappNumber={settings.whatsapp_number} />
+        </section>
+
         <CustomCuttingSection
           whatsappNumber={settings.whatsapp_number}
           contactEmail={contactEmail}

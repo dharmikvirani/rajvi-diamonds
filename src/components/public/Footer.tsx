@@ -201,28 +201,32 @@ export default function Footer({
                   </span>
                 </a>
               )}
-              <a
-                href={instagramHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
-              >
-                <Instagram className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
-                <span className={isDark ? 'text-white/90' : 'text-[#111111]'}>
-                  Instagram @rajvidiamonds
-                </span>
-              </a>
-              <a
-                href={facebookHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
-              >
-                <Facebook className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
-                <span className={isDark ? 'text-white/90' : 'text-[#111111]'}>
-                  Facebook @rajvidiamonds
-                </span>
-              </a>
+              {footerSettings?.show_socials !== false && (
+                <>
+                  <a
+                    href={instagramHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
+                  >
+                    <Instagram className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
+                    <span className={isDark ? 'text-white/90' : 'text-[#111111]'}>
+                      Instagram @rajvidiamonds
+                    </span>
+                  </a>
+                  <a
+                    href={facebookHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-start gap-2.5 hover:text-rajvi-gold transition-colors"
+                  >
+                    <Facebook className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />
+                    <span className={isDark ? 'text-white/90' : 'text-[#111111]'}>
+                      Facebook @rajvidiamonds
+                    </span>
+                  </a>
+                </>
+              )}
               {settings.business_address && (
                 <div className="flex items-start gap-2.5 pt-1">
                   <MapPin className="w-4 h-4 text-rajvi-gold shrink-0 mt-0.5" />

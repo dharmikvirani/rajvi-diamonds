@@ -47,7 +47,7 @@ export default function DiamondsListClient({ initialDiamonds }: DiamondsListClie
         body: JSON.stringify({
           action: 'save_diamond',
           payload: {
-            ...diamond,
+            id: diamond.id,
             [field]: updatedValue,
           },
         }),

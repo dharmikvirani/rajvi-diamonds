@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
@@ -45,6 +45,8 @@ export default function Header({
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuId = useId();
+  const mobileMenuButton = useRef<HTMLButtonElement>(null);
   const { totalItemsCount, openDrawer } = useInquiryShortlist();
 
   useEffect(() => {
@@ -62,7 +64,10 @@ export default function Header({
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog:modal')) {
+        setMobileMenuOpen(false);
+        mobileMenuButton.current?.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -267,9 +272,11 @@ export default function Header({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
+            ref={mobileMenuButton}
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileMenuOpen}
-            className={`p-2 transition-colors focus:outline-none ${
+            aria-controls={mobileMenuId}
+            className={`p-2 transition-colors ${
               isDark
                 ? 'text-white/90 hover:text-rajvi-gold'
                 : 'text-rajvi-textDark hover:text-rajvi-gold'
@@ -286,8 +293,10 @@ export default function Header({
 
       {/* Smooth Mobile & Tablet Drawer */}
       <div
+        id={mobileMenuId}
+        aria-hidden={!mobileMenuOpen}
         className={`lg:hidden overflow-hidden transition-all duration-300 ease-in-out ${
-          mobileMenuOpen ? 'max-h-[540px] opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+          mobileMenuOpen ? 'max-h-[540px] opacity-100' : 'invisible max-h-0 opacity-0 pointer-events-none'
         }`}
       >
         <div

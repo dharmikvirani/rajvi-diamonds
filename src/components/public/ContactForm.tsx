@@ -11,6 +11,8 @@ interface ContactFormProps {
   initialColor?: string | null;
   initialClarity?: string | null;
   initialDiamondId?: string;
+  initialQuantity?: string;
+  initialRequirements?: string;
   inquiryTypeDefault?: string;
   whatsappNumber?: string;
   className?: string;
@@ -22,26 +24,24 @@ export default function ContactForm({
   initialColor = '',
   initialClarity = '',
   initialDiamondId = '',
+  initialQuantity = '',
+  initialRequirements = '',
   inquiryTypeDefault = 'General Inquiry',
   whatsappNumber = '',
   className = '',
 }: ContactFormProps) {
-  const buildInitialMessage = (
-    name?: string,
-    size?: string | null,
-    color?: string | null,
-    clarity?: string | null
-  ) => {
-    if (!name) return '';
-    const specs: string[] = [];
-    if (size) specs.push(`Size: ${size}`);
-    if (color) specs.push(`Color: ${color}`);
-    if (clarity) specs.push(`Clarity: ${clarity}`);
-    const specsSuffix = specs.length > 0 ? ` (${specs.join(', ')})` : '';
-    return `Hello, I am interested in inquiring about the ${name}${specsSuffix} cut. Please provide availability and trade details.`;
-  };
-
-  const [formData, setFormData] = useState<InquiryFormData>({
+  const formId = React.useId();
+  const details = [
+    initialSize && `Size: ${initialSize}`,
+    initialColor && `Color: ${initialColor}`,
+    initialClarity && `Clarity: ${initialClarity}`,
+    initialQuantity.trim() && `Quantity: ${initialQuantity}`,
+    initialRequirements.trim() && `Additional requirements: ${initialRequirements.trim()}`,
+  ].filter(Boolean);
+  const initialMessage = initialDiamondName
+    ? [`Please share availability and trade details for ${initialDiamondName}.`, ...details].join('\n')
+    : '';
+  const initialFormData: InquiryFormData = {
     fullName: '',
     email: '',
     phone: '',
@@ -52,9 +52,11 @@ export default function ContactForm({
     selectedColor: initialColor || '',
     selectedClarity: initialClarity || '',
     diamondId: initialDiamondId,
-    message: buildInitialMessage(initialDiamondName, initialSize, initialColor, initialClarity),
+    message: initialMessage,
     honeypot: '',
-  });
+  };
+  const [formData, setFormData] = useState(initialFormData);
+  const [messageEdited, setMessageEdited] = useState(false);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,17 +69,15 @@ export default function ContactForm({
       selectedSize: initialSize || '',
       selectedColor: initialColor || '',
       selectedClarity: initialClarity || '',
-      message:
-        prev.message === '' || prev.message.includes('Hello, I am interested in inquiring about')
-          ? buildInitialMessage(initialDiamondName, initialSize, initialColor, initialClarity)
-          : prev.message,
+      message: messageEdited ? prev.message : initialMessage,
     }));
-  }, [initialSize, initialDiamondName, initialColor, initialClarity]);
+  }, [initialSize, initialColor, initialClarity, initialMessage, messageEdited]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target;
+    if (name === 'message') setMessageEdited(true);
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors((prev) => {
@@ -117,21 +117,6 @@ export default function ContactForm({
       }
 
       setIsSuccess(true);
-      // Reset form
-      setFormData({
-        fullName: '',
-        email: '',
-        phone: '',
-        companyName: '',
-        inquiryType: 'General Inquiry',
-        diamondName: '',
-        selectedSize: '',
-        selectedColor: '',
-        selectedClarity: '',
-        diamondId: '',
-        message: '',
-        honeypot: '',
-      });
     } catch (err: any) {
       setServerError(err.message || 'Something went wrong. Please connect via WhatsApp or email.');
     } finally {
@@ -152,7 +137,7 @@ export default function ContactForm({
     });
 
     return (
-      <div className={`bg-white border border-rajvi-borderLight rounded-sm p-8 text-center shadow-sm ${className}`}>
+      <div role="status" className={`bg-white border border-rajvi-borderLight rounded-sm p-8 text-center shadow-sm ${className}`}>
         <div className="w-16 h-16 rounded-full bg-[#EAF7EE] text-[#228B22] flex items-center justify-center mx-auto mb-4">
           <CheckCircle2 className="w-8 h-8" />
         </div>
@@ -163,7 +148,7 @@ export default function ContactForm({
           Thank you for reaching out to Rajvi Diamonds. Our lapidary specialists in Surat will review your requirements and respond promptly with detailed cut availability and specifications.
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <a
+          {whatsappNumber.trim() && <a
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -171,9 +156,14 @@ export default function ContactForm({
           >
             <MessageCircle className="w-4 h-4 fill-current" />
             <span>Connect on WhatsApp as Well</span>
-          </a>
+          </a>}
           <button
-            onClick={() => setIsSuccess(false)}
+            type="button"
+            onClick={() => {
+              setFormData(initialFormData);
+              setMessageEdited(false);
+              setIsSuccess(false);
+            }}
             className="w-full sm:w-auto px-6 py-3 bg-rajvi-gold text-rajvi-black text-xs uppercase tracking-widest font-semibold hover:bg-rajvi-goldLight transition-colors"
           >
             Send Another Inquiry
@@ -191,7 +181,7 @@ export default function ContactForm({
     >
       {/* Server Error Alert */}
       {serverError && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-sm flex items-start gap-3 text-red-700 text-xs">
+        <div role="alert" className="p-4 bg-red-50 border border-red-200 rounded-sm flex items-start gap-3 text-red-700 text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{serverError}</span>
         </div>
@@ -199,10 +189,10 @@ export default function ContactForm({
 
       {/* Hidden honeypot field for bot detection */}
       <div className="hidden" aria-hidden="true">
-        <label htmlFor="website_hp">Leave this empty</label>
+        <label htmlFor={`${formId}-honeypot`}>Leave this empty</label>
         <input
           type="text"
-          id="website_hp"
+          id={`${formId}-honeypot`}
           name="honeypot"
           value={formData.honeypot}
           onChange={handleChange}
@@ -245,12 +235,15 @@ export default function ContactForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         {/* Full Name */}
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
+          <label htmlFor={`${formId}-fullName`} className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
             Full Name <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
+            id={`${formId}-fullName`}
             name="fullName"
+            aria-invalid={Boolean(errors.fullName)}
+            aria-describedby={errors.fullName ? `${formId}-fullName-error` : undefined}
             placeholder="e.g. John Doe"
             value={formData.fullName}
             onChange={handleChange}
@@ -259,18 +252,21 @@ export default function ContactForm({
             }`}
           />
           {errors.fullName && (
-            <p className="mt-1 text-[11px] text-red-500">{errors.fullName}</p>
+            <p id={`${formId}-fullName-error`} className="mt-1 text-[11px] text-red-500">{errors.fullName}</p>
           )}
         </div>
 
         {/* Email Address */}
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
+          <label htmlFor={`${formId}-email`} className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
             Email Address <span className="text-red-500">*</span>
           </label>
           <input
             type="email"
+            id={`${formId}-email`}
             name="email"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? `${formId}-email-error` : undefined}
             placeholder="e.g. client@atelier.com"
             value={formData.email}
             onChange={handleChange}
@@ -279,7 +275,7 @@ export default function ContactForm({
             }`}
           />
           {errors.email && (
-            <p className="mt-1 text-[11px] text-red-500">{errors.email}</p>
+            <p id={`${formId}-email-error`} className="mt-1 text-[11px] text-red-500">{errors.email}</p>
           )}
         </div>
       </div>
@@ -287,12 +283,15 @@ export default function ContactForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         {/* Phone Number */}
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
+          <label htmlFor={`${formId}-phone`} className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
             Phone / WhatsApp Number <span className="text-red-500">*</span>
           </label>
           <input
             type="tel"
+            id={`${formId}-phone`}
             name="phone"
+            aria-invalid={Boolean(errors.phone)}
+            aria-describedby={errors.phone ? `${formId}-phone-error` : undefined}
             placeholder="e.g. +1 555 123 4567 or +91 98201 12345"
             value={formData.phone}
             onChange={handleChange}
@@ -301,17 +300,18 @@ export default function ContactForm({
             }`}
           />
           {errors.phone && (
-            <p className="mt-1 text-[11px] text-red-500">{errors.phone}</p>
+            <p id={`${formId}-phone-error`} className="mt-1 text-[11px] text-red-500">{errors.phone}</p>
           )}
         </div>
 
         {/* Company Name */}
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
+          <label htmlFor={`${formId}-companyName`} className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
             Company / Atelier Name <span className="text-rajvi-textMuted text-[10px]">(Optional)</span>
           </label>
           <input
             type="text"
+            id={`${formId}-companyName`}
             name="companyName"
             placeholder="e.g. Atelier & Co."
             value={formData.companyName || ''}
@@ -325,11 +325,14 @@ export default function ContactForm({
       {!initialDiamondName && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
+            <label htmlFor={`${formId}-inquiryType`} className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
               Inquiry Type <span className="text-red-500">*</span>
             </label>
             <select
+              id={`${formId}-inquiryType`}
               name="inquiryType"
+              aria-invalid={Boolean(errors.inquiryType)}
+              aria-describedby={errors.inquiryType ? `${formId}-inquiryType-error` : undefined}
               value={formData.inquiryType}
               onChange={handleChange}
               className="w-full px-3.5 py-2.5 text-xs bg-rajvi-offWhite border border-rajvi-borderLight rounded-sm text-rajvi-textDark focus:outline-none focus:border-rajvi-gold"
@@ -343,11 +346,12 @@ export default function ContactForm({
           </div>
 
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
+            <label htmlFor={`${formId}-diamondName`} className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
               Interested Diamond Cut <span className="text-rajvi-textMuted text-[10px]">(Optional)</span>
             </label>
             <input
               type="text"
+              id={`${formId}-diamondName`}
               name="diamondName"
               placeholder="e.g. Rose Octagone or Custom Silhouette"
               value={formData.diamondName || ''}
@@ -360,11 +364,14 @@ export default function ContactForm({
 
       {/* Message */}
       <div>
-        <label className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
+        <label htmlFor={`${formId}-message`} className="block text-[11px] uppercase tracking-wider text-rajvi-textDark font-semibold mb-1.5">
           Inquiry Message & Requirements <span className="text-red-500">*</span>
         </label>
         <textarea
+          id={`${formId}-message`}
           name="message"
+          aria-invalid={Boolean(errors.message)}
+          aria-describedby={errors.message ? `${formId}-message-error` : undefined}
           rows={4}
           placeholder="Please describe your specific cut requirements, quantities, or parcel timelines..."
           value={formData.message}
@@ -374,7 +381,7 @@ export default function ContactForm({
           }`}
         />
         {errors.message && (
-          <p className="mt-1 text-[11px] text-red-500">{errors.message}</p>
+          <p id={`${formId}-message-error`} className="mt-1 text-[11px] text-red-500">{errors.message}</p>
         )}
       </div>
 

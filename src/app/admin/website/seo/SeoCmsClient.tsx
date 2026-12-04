@@ -157,7 +157,7 @@ export default function SeoCmsClient({ initialSeo }: SeoCmsClientProps) {
             <label className="block text-xs uppercase tracking-wider text-white/80">
               Default Social Sharing OpenGraph Image
             </label>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
               {seo.default_og_image && (
                 <div className="relative h-16 w-28 rounded-sm overflow-hidden border border-rajvi-borderDark shrink-0 bg-[#0D0C0A]">
                   <Image
@@ -168,13 +168,13 @@ export default function SeoCmsClient({ initialSeo }: SeoCmsClientProps) {
                   />
                 </div>
               )}
-              <div className="flex-1 space-y-1">
+              <div className="w-full min-w-0 flex-1 space-y-1">
                 <input
                   type="file"
                   accept="image/*"
                   onChange={(e) => handleOgUpload(e)}
                   disabled={isUploading}
-                  className="text-xs text-white/60 file:mr-2 file:py-1 file:px-2.5 file:bg-rajvi-gold file:text-rajvi-black file:rounded-sm file:border-0"
+                  className="w-full text-xs text-white/60 file:mr-2 file:py-1 file:px-2.5 file:bg-rajvi-gold file:text-rajvi-black file:rounded-sm file:border-0"
                 />
                 <input
                   type="text"
@@ -220,7 +220,7 @@ export default function SeoCmsClient({ initialSeo }: SeoCmsClientProps) {
                           },
                         })
                       }
-                      className="bg-[#161513] border border-rajvi-borderDark rounded-sm px-3 py-1.5 text-white text-xs"
+                      className="w-full min-w-0 bg-[#161513] border border-rajvi-borderDark rounded-sm px-3 py-1.5 text-white text-xs"
                     />
                     <input
                       type="text"
@@ -235,7 +235,7 @@ export default function SeoCmsClient({ initialSeo }: SeoCmsClientProps) {
                           },
                         })
                       }
-                      className="bg-[#161513] border border-rajvi-borderDark rounded-sm px-3 py-1.5 text-white text-xs"
+                      className="w-full min-w-0 bg-[#161513] border border-rajvi-borderDark rounded-sm px-3 py-1.5 text-white text-xs"
                     />
                   </div>
                 </div>

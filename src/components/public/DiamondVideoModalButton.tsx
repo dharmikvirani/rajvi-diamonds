@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Play, RotateCw, X, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DiamondVideo } from '@/lib/types';
 import DiamondVideoPlayer from './DiamondVideoPlayer';
+import PublicDialog from './PublicDialog';
 
 interface DiamondVideoModalButtonProps {
   mediaUrl?: string;
@@ -46,15 +47,6 @@ export default function DiamondVideoModalButton({
   const modalSubtitle = isSpin ? '360° Diamond Spin' : 'Diamond Showcase Video';
   const detailHref = `/collections/${diamondSlug}?view=${isSpin ? '360' : 'video'}`;
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
-
   if (!currentItem) return null;
 
   return (
@@ -83,16 +75,13 @@ export default function DiamondVideoModalButton({
       </button>
 
       {isOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
-          onClick={() => setIsOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${diamondName} ${modalSubtitle}`}
+        <PublicDialog
+          className="open:flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
+          onDismiss={() => setIsOpen(false)}
+          label={`${diamondName} ${modalSubtitle}`}
         >
           <div
             className="relative w-full max-w-3xl bg-[#141311] border border-rajvi-borderDark rounded-sm overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-rajvi-borderDark/80">
               <div>
@@ -116,6 +105,7 @@ export default function DiamondVideoModalButton({
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
+                  data-dialog-focus
                   className="p-1.5 rounded-sm bg-white/10 hover:bg-white/20 text-white transition-colors"
                   aria-label="Close preview"
                 >
@@ -174,7 +164,7 @@ export default function DiamondVideoModalButton({
               </div>
             )}
           </div>
-        </div>
+        </PublicDialog>
       )}
     </>
   );

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import PublicDialog from './PublicDialog';
 import Image from 'next/image';
 import {
   X,
@@ -39,15 +40,6 @@ export default function InquiryShortlistDrawer({
   } = useInquiryShortlist();
 
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!isDrawerOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeDrawer();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isDrawerOpen, closeDrawer]);
 
   const bulkMessage = useMemo(() => {
     if (items.length === 0) return '';
@@ -100,16 +92,13 @@ export default function InquiryShortlistDrawer({
   if (!isDrawerOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-sm"
-      onClick={closeDrawer}
-      role="dialog"
-      aria-modal="true"
-      aria-label="My Inquiry List"
+    <PublicDialog
+      className="open:flex justify-end bg-black/55 p-0 backdrop-blur-sm"
+      onDismiss={closeDrawer}
+      label="My Inquiry List"
     >
       <div
         className="w-full max-w-lg bg-white h-full flex flex-col shadow-2xl border-l border-rajvi-borderLight"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="px-6 py-5 border-b border-rajvi-borderLight flex items-center justify-between bg-[#F7F5F0]">
@@ -130,6 +119,7 @@ export default function InquiryShortlistDrawer({
           <button
             type="button"
             onClick={closeDrawer}
+            data-dialog-focus
             aria-label="Close Inquiry List"
             className="p-2 rounded-sm text-rajvi-textMuted hover:text-rajvi-textDark hover:bg-white transition-colors"
           >
@@ -443,6 +433,6 @@ export default function InquiryShortlistDrawer({
           </div>
         )}
       </div>
-    </div>
+    </PublicDialog>
   );
 }

@@ -122,7 +122,7 @@ rajvi-diamonds/
 
 ## 4. Database Schema (Supabase PostgreSQL)
 
-The database schema is completely defined in `supabase/migrations/20240101000000_init_rajvi_diamonds.sql`.
+Apply the SQL files in `supabase/migrations/` in filename order. The migration `20240106000000_atomic_diamond_save.sql` must be applied before deploying the application version that saves product details in one transaction and stores the requested cut name on inquiries.
 
 ### Tables:
 1. `admin_users`: Stores authorized administrator accounts linked to `auth.users`.
@@ -319,7 +319,7 @@ To switch from the local fallback store to your live production cloud services:
 
 1. **Live Supabase Project:**
    - Provide `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
-   - Execute `supabase/migrations/20240101000000_init_rajvi_diamonds.sql` and `supabase/seed.sql` in the Supabase SQL editor.
+   - Apply every file in `supabase/migrations/` in filename order, followed by `supabase/seed.sql` for a new database.
 2. **Cloudinary Account:**
    - Provide `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`.
 3. **Official Business Phone & WhatsApp:**

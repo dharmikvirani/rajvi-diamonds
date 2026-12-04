@@ -6,6 +6,7 @@ import DiamondGallery from './DiamondGallery';
 import DiamondSizeSelector from './DiamondSizeSelector';
 import DiamondSpecsTable from './DiamondSpecsTable';
 import DiamondCard from './DiamondCard';
+import ContactForm from './ContactForm';
 import {
   MessageCircle,
   Mail,
@@ -500,6 +501,9 @@ export default function DiamondDetailClient({
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] text-[#777777]">
+                <a href="#inquiry-form" className="text-[#111111] font-medium underline">
+                  Send an inquiry online
+                </a>
                 <span>
                   Email:{' '}
                   <a
@@ -552,6 +556,23 @@ export default function DiamondDetailClient({
           size={formattedSelectedSize}
           color={selectedColor}
           clarity={selectedClarity}
+        />
+      </section>
+
+      <section id="inquiry-form" aria-labelledby="cut-inquiry-heading" className="max-w-3xl mx-auto mb-16 scroll-mt-24 space-y-4">
+        <h2 id="cut-inquiry-heading" className="font-serif text-3xl text-rajvi-textDark">
+          Inquire about {diamond.name}
+        </h2>
+        <ContactForm
+          initialDiamondId={diamond.id}
+          initialDiamondName={diamond.name}
+          initialSize={[formattedSelectedSize, customSize.trim()].filter(Boolean).join(' / ')}
+          initialColor={selectedColor}
+          initialClarity={selectedClarity}
+          initialQuantity={quantity}
+          initialRequirements={additionalRequirements}
+          inquiryTypeDefault="Diamond Availability"
+          whatsappNumber={settings.whatsapp_number}
         />
       </section>
 

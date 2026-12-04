@@ -10,6 +10,7 @@ import {
   getPageCms,
   getHeaderSettings,
   getFooterSettings,
+  getCmsGallery,
   getWebsiteNavigation,
   getSeoSettings,
 } from '@/lib/db';
@@ -49,6 +50,7 @@ export default async function AboutPage() {
     footerSettings,
     footerColNav,
     footerNav,
+    cmsGallery,
   ] = await Promise.all([
     getSiteSettings(),
     getPageCms('about'),
@@ -57,7 +59,9 @@ export default async function AboutPage() {
     getFooterSettings(),
     getWebsiteNavigation('footer_collections'),
     getWebsiteNavigation('footer_navigation'),
+    getCmsGallery(),
   ]);
+  const gallery = cmsGallery.filter((item) => item.image_url?.trim());
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
 
@@ -349,6 +353,34 @@ export default async function AboutPage() {
           </div>
         </div>
       </section>
+
+      {gallery.length > 0 && (
+        <section aria-labelledby="atelier-gallery-heading" className="bg-white border-b border-rajvi-borderLight py-14 sm:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 id="atelier-gallery-heading" className="mb-8 text-center font-serif text-3xl sm:text-4xl text-rajvi-textDark">
+              Atelier Gallery
+            </h2>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {gallery.map((item) => (
+                <figure key={item.id} className="border border-rajvi-borderLight bg-rajvi-offWhite">
+                  <div className="relative aspect-square">
+                    <Image
+                      src={item.image_url}
+                      alt={item.alt_text}
+                      fill
+                      sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"
+                      className="object-contain"
+                    />
+                  </div>
+                  {item.caption && (
+                    <figcaption className="p-4 text-sm text-rajvi-textDark">{item.caption}</figcaption>
+                  )}
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Inquiry CTA */}
       <InquiryCTA
