@@ -479,25 +479,20 @@ export default function SettingsClient({
                 Editorial Story & Copy
               </h3>
 
-              <div>
-                <label className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5">
-                  Hero Heading
-                </label>
-                <input
-                  type="text"
-                  name="hero_heading"
-                  value={settings.hero_heading}
-                  onChange={handleChange}
-                  className="w-full px-3.5 py-2.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[14px] font-serif text-rajvi-offWhite focus:outline-none focus:border-rajvi-gold transition-colors"
-                />
-              </div>
+              <p className="text-[13px] text-rajvi-offWhite/75">
+                Edit the homepage headline, description, and highlights in{' '}
+                <a href="/admin/website/homepage#hero-showcase" className="text-rajvi-goldLight underline underline-offset-4">
+                  Hero Showcase
+                </a>.
+              </p>
 
               <div>
-                <label className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5">
-                  Hero Subtitle
+                <label htmlFor="site-description" className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5">
+                  Site Description
                 </label>
                 <textarea
                   rows={2}
+                  id="site-description"
                   name="hero_subtitle"
                   value={settings.hero_subtitle}
                   onChange={handleChange}

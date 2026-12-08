@@ -1725,7 +1725,9 @@ export async function getWebsiteNavigation(
     .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
 }
 
-export async function getAllWebsiteNavigationAdmin(): Promise<WebsiteNavigationItem[]> {
+export async function getAllWebsiteNavigationAdmin(
+  menuLocation?: WebsiteNavigationItem['menu_location']
+): Promise<WebsiteNavigationItem[]> {
   let nav: WebsiteNavigationItem[] = [];
   const supabase = createClient();
 
@@ -1746,7 +1748,9 @@ export async function getAllWebsiteNavigationAdmin(): Promise<WebsiteNavigationI
     nav = store.navigation || initialWebsiteNavigation;
   }
 
-  return nav.sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+  return nav
+    .filter((item) => !menuLocation || item.menu_location === menuLocation)
+    .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
 }
 
 export async function saveWebsiteNavigationItem(

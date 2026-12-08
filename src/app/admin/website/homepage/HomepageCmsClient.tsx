@@ -219,7 +219,7 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
             className="inline-flex items-center gap-2 px-4 py-2 border border-rajvi-gold/40 text-rajvi-goldLight hover:bg-rajvi-gold/10 text-[13px] font-sans uppercase tracking-wider font-medium rounded-sm transition-colors"
           >
             <ExternalLink className="w-4 h-4" />
-            <span>Preview Live Site</span>
+            <span>Preview Homepage Draft</span>
           </a>
         </div>
       </div>
@@ -229,7 +229,8 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
         {sections.map((section, idx) => (
           <div
             key={section.section_key}
-            className={`bg-[#181714] border rounded-sm p-5 sm:p-6 transition-all ${
+            id={section.section_key === 'hero' ? 'hero-showcase' : undefined}
+            className={`scroll-mt-24 bg-[#181714] border rounded-sm p-5 sm:p-6 transition-all ${
               section.is_active
                 ? 'border-rajvi-borderDark/80 hover:border-rajvi-gold/40'
                 : 'border-rajvi-borderDark/30 opacity-60'
@@ -409,13 +410,17 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
               {/* HERO SECTION SPECIFIC FIELDS */}
               {editingSection.section_key === 'hero' && (
                 <div className="space-y-5 pt-4 border-t border-rajvi-borderDark/60">
-                  {/* Hallmark Pills */}
+                  <p className="text-xs text-rajvi-offWhite/70">
+                    The headline, description, and buttons are centered on the homepage. Save a draft to preview your edits before publishing.
+                  </p>
+
+                  {/* Optional Highlights */}
                   <div>
                     <label className="block text-[11px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 mb-2">
                       Optional Highlights
                     </label>
                     <p className="mb-2 text-xs text-white/60">
-                      Leave this list empty to hide the highlights below the hero buttons. Publish the section to update the live homepage.
+                      Leave this list empty to hide the highlights below the hero buttons.
                     </p>
                     <div className="space-y-2">
                       {(formData.items || []).map((pill: any, pIdx: number) => (

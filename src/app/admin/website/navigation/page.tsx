@@ -14,7 +14,7 @@ export default async function AdminNavigationPage() {
 
   const [headerSettings, navigationItems] = await Promise.all([
     getHeaderSettings(),
-    getAllWebsiteNavigationAdmin(),
+    getAllWebsiteNavigationAdmin('header'),
   ]);
 
   return (

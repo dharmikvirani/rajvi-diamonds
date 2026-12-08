@@ -77,7 +77,8 @@ export default function FooterCmsClient({ initialFooterSettings }: FooterCmsClie
             Footer Content & Branding
           </h2>
           <p className="text-[13px] font-sans text-rajvi-offWhite/65 mt-1">
-            Configure footer logo, brand summary, trust badge, legal disclaimer, and copyright notice.
+            Edit the footer branding, social link visibility, and legal text. Update Direct Inquiries contact details in{' '}
+            <a href="/admin/settings" className="text-rajvi-goldLight underline underline-offset-4">Site Settings</a>.
           </p>
         </div>
       </div>
@@ -185,7 +186,7 @@ export default function FooterCmsClient({ initialFooterSettings }: FooterCmsClie
               onChange={(e) => setSettings({ ...settings, show_socials: e.target.checked })}
               className="rounded border-rajvi-borderDark text-rajvi-gold focus:ring-0"
             />
-            <span>Display Social Media Icons in Footer</span>
+            <span>Show Instagram and Facebook links in the footer</span>
           </label>
         </div>
 

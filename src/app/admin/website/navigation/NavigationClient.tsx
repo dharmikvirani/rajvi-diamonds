@@ -10,9 +10,6 @@ import {
   ArrowUp,
   ArrowDown,
   Loader2,
-  Upload,
-  CheckCircle2,
-  ExternalLink,
   Navigation,
   Sliders,
 } from 'lucide-react';
@@ -29,7 +26,6 @@ export default function NavigationClient({
 }: NavigationClientProps) {
   const [headerSettings, setHeaderSettings] = useState<HeaderSettings>(initialHeaderSettings);
   const [navigation, setNavigation] = useState<WebsiteNavigationItem[]>(initialNavigation);
-  const [activeTab, setActiveTab] = useState<'header' | 'footer_collections' | 'footer_navigation'>('header');
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -85,22 +81,19 @@ export default function NavigationClient({
     }
   };
 
-  // Navigation Links for active tab
-  const activeItems = navigation
-    .filter((n) => n.menu_location === activeTab)
-    .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+  const orderedLinks = [...navigation].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
 
   // Add new link
   const handleAddLink = async () => {
     try {
-      const newOrder = activeItems.length + 1;
+      const newOrder = orderedLinks.length + 1;
       const res = await fetch('/api/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save_navigation_item',
           payload: {
-            menu_location: activeTab,
+            menu_location: 'header',
             label: 'New Link',
             href: '/',
             display_order: newOrder,
@@ -142,7 +135,7 @@ export default function NavigationClient({
 
   // Move link up / down
   const handleMoveLink = async (id: string, direction: 'up' | 'down') => {
-    const list = [...activeItems];
+    const list = [...orderedLinks];
     const idx = list.findIndex((n) => n.id === id);
     const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
     if (targetIdx < 0 || targetIdx >= list.length) return;
@@ -152,11 +145,7 @@ export default function NavigationClient({
 
     const orderedIds = list.map((item) => item.id);
 
-    setNavigation((prev) => {
-      const other = prev.filter((n) => n.menu_location !== activeTab);
-      const updatedList = list.map((item, i) => ({ ...item, display_order: i + 1 }));
-      return [...other, ...updatedList];
-    });
+    setNavigation(list.map((item, index) => ({ ...item, display_order: index + 1 })));
 
     try {
       await fetch('/api/admin', {
@@ -205,10 +194,10 @@ export default function NavigationClient({
             Website Management
           </span>
           <h2 className="font-serif text-2xl sm:text-3xl font-normal text-rajvi-offWhite tracking-tight">
-            Header & Navigation Menus
+            Header & Navigation
           </h2>
           <p className="text-[13px] font-sans text-rajvi-offWhite/65 mt-1">
-            Manage website logo, header CTA button, and all header & footer menu links.
+            Manage the website logo, header buttons, and header menu links.
           </p>
         </div>
       </div>
@@ -338,47 +327,13 @@ export default function NavigationClient({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-rajvi-borderDark/60">
           <div className="flex items-center gap-2">
             <Navigation className="w-4 h-4 text-rajvi-gold" />
-            <h3 className="font-serif text-lg text-white font-normal">Navigation Menus</h3>
-          </div>
-
-          {/* Menu Location Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-[#12110F] p-1 border border-rajvi-borderDark rounded-sm">
-            <button
-              onClick={() => setActiveTab('header')}
-              className={`px-3 py-1.5 text-xs font-sans uppercase tracking-wider rounded-sm transition-colors ${
-                activeTab === 'header'
-                  ? 'bg-rajvi-gold text-rajvi-black font-semibold'
-                  : 'text-white/60 hover:text-white'
-              }`}
-            >
-              Header Menu
-            </button>
-            <button
-              onClick={() => setActiveTab('footer_collections')}
-              className={`px-3 py-1.5 text-xs font-sans uppercase tracking-wider rounded-sm transition-colors ${
-                activeTab === 'footer_collections'
-                  ? 'bg-rajvi-gold text-rajvi-black font-semibold'
-                  : 'text-white/60 hover:text-white'
-              }`}
-            >
-              Footer Collections
-            </button>
-            <button
-              onClick={() => setActiveTab('footer_navigation')}
-              className={`px-3 py-1.5 text-xs font-sans uppercase tracking-wider rounded-sm transition-colors ${
-                activeTab === 'footer_navigation'
-                  ? 'bg-rajvi-gold text-rajvi-black font-semibold'
-                  : 'text-white/60 hover:text-white'
-              }`}
-            >
-              Footer Navigation
-            </button>
+            <h3 className="font-serif text-lg text-white font-normal">Header Menu Links</h3>
           </div>
         </div>
 
         {/* Links Table */}
         <div className="space-y-3">
-          {activeItems.map((item, idx) => (
+          {orderedLinks.map((item, idx) => (
             <div
               key={item.id}
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm"
@@ -425,7 +380,7 @@ export default function NavigationClient({
 
                 <button
                   onClick={() => handleMoveLink(item.id, 'down')}
-                  disabled={idx === activeItems.length - 1}
+                  disabled={idx === orderedLinks.length - 1}
                   className="p-1.5 text-white/70 hover:text-white disabled:opacity-20"
                   title="Move Down"
                 >
