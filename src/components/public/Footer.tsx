@@ -14,16 +14,12 @@ interface FooterProps {
     show_socials?: boolean;
     footer_badge?: string;
   };
-  collectionLinks?: { label: string; href: string }[];
-  navigationLinks?: { label: string; href: string }[];
 }
 
 export default function Footer({
   settings,
   theme = 'light',
   footerSettings,
-  collectionLinks: customColLinks,
-  navigationLinks: customNavLinks,
 }: FooterProps) {
   const currentYear = new Date().getFullYear();
   const cleanWhatsAppNumber = (settings.whatsapp_number || '').replace(/[^0-9]/g, '');
@@ -38,36 +34,6 @@ export default function Footer({
     : footerSettings?.logo_url && !footerSettings.logo_url.includes('logo-light')
     ? footerSettings.logo_url
     : lightThemeLogo;
-
-  const defaultColLinks = [
-    { label: 'Rose Octagone Cut', href: '/collections/rose-octagone' },
-    { label: 'Geometric Fancy Cuts', href: '/collections?category=geometric-fancy-cuts' },
-    { label: 'Botanical & Organic Cuts', href: '/collections?category=botanical-organic-cuts' },
-    { label: 'Antique & Heritage Cuts', href: '/collections?category=antique-heritage-cuts' },
-  ];
-
-  const defaultNavLinks = [
-    { label: 'Home', href: '/' },
-    { label: 'Diamond Catalogue', href: '/collections' },
-    { label: 'About Rajvi Diamonds', href: '/about' },
-    { label: 'Trade Inquiries', href: '/contact' },
-    { label: 'Privacy Policy', href: '/privacy' },
-  ];
-
-  const colLinks =
-    customColLinks && customColLinks.length > 0
-      ? customColLinks.map((item) => ({
-          ...item,
-          label: item.label.replace('Botanical & Floral Cuts', 'Botanical & Organic Cuts'),
-        }))
-      : defaultColLinks;
-  const navLinks =
-    customNavLinks && customNavLinks.length > 0
-      ? customNavLinks.map((item) => ({
-          ...item,
-          label: item.label.replace(/enquiry/gi, 'Inquiry'),
-        }))
-      : defaultNavLinks;
 
   const disclaimer =
     footerSettings?.disclaimer ||
@@ -88,9 +54,9 @@ export default function Footer({
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10 pb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10 pb-8">
           {/* Brand Column */}
-          <div className="space-y-3">
+          <div className="max-w-sm space-y-3">
             <a href="/" className="inline-block group" aria-label={settings.brand_name}>
               <div className="relative h-[54px] w-[155px] flex items-center justify-start">
                 <Image
@@ -110,54 +76,8 @@ export default function Footer({
             </p>
           </div>
 
-          {/* Collections Column */}
-          <div>
-            <h3
-              className={`font-serif text-lg font-normal mb-4 tracking-wide ${
-                isDark ? 'text-white' : 'text-[#111111]'
-              }`}
-            >
-              Signature Collections
-            </h3>
-            <ul className="space-y-2.5 text-xs">
-              {colLinks.map((link, idx) => (
-                <li key={idx}>
-                  <a
-                    href={link.href}
-                    className="hover:text-rajvi-gold transition-colors"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Navigation Column */}
-          <div>
-            <h3
-              className={`font-serif text-lg font-normal mb-4 tracking-wide ${
-                isDark ? 'text-white' : 'text-[#111111]'
-              }`}
-            >
-              Navigation
-            </h3>
-            <ul className="space-y-2.5 text-xs">
-              {navLinks.map((link, idx) => (
-                <li key={idx}>
-                  <a
-                    href={link.href}
-                    className="hover:text-rajvi-gold transition-colors"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
           {/* Contact Column */}
-          <div>
+          <div className="md:justify-self-end">
             <h3
               className={`font-serif text-lg font-normal mb-4 tracking-wide ${
                 isDark ? 'text-white' : 'text-[#111111]'

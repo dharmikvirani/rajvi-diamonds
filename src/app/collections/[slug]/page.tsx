@@ -80,8 +80,6 @@ export default async function DiamondDetailPage({ params, searchParams }: Diamon
     headerSettings,
     navLinks,
     footerSettings,
-    footerColNav,
-    footerNav,
   ] = await Promise.all([
     getSiteSettings(),
     getDiamondBySlug(params.slug),
@@ -89,8 +87,6 @@ export default async function DiamondDetailPage({ params, searchParams }: Diamon
     getHeaderSettings(),
     getWebsiteNavigation('header'),
     getFooterSettings(),
-    getWebsiteNavigation('footer_collections'),
-    getWebsiteNavigation('footer_navigation'),
   ]);
 
   if (!diamond) {
@@ -172,8 +168,6 @@ export default async function DiamondDetailPage({ params, searchParams }: Diamon
       <Footer
         settings={settings}
         footerSettings={footerSettings}
-        collectionLinks={footerColNav}
-        navigationLinks={footerNav}
       />
     </div>
   );

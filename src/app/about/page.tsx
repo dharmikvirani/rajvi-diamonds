@@ -49,8 +49,6 @@ export default async function AboutPage() {
     headerSettings,
     navLinks,
     footerSettings,
-    footerColNav,
-    footerNav,
     cmsGallery,
   ] = await Promise.all([
     getSiteSettings(),
@@ -58,8 +56,6 @@ export default async function AboutPage() {
     getHeaderSettings(),
     getWebsiteNavigation('header'),
     getFooterSettings(),
-    getWebsiteNavigation('footer_collections'),
-    getWebsiteNavigation('footer_navigation'),
     getCmsGallery(),
   ]);
   const gallery = cmsGallery.filter((item) => item.image_url?.trim());
@@ -393,8 +389,6 @@ export default async function AboutPage() {
       <Footer
         settings={settings}
         footerSettings={footerSettings}
-        collectionLinks={footerColNav}
-        navigationLinks={footerNav}
       />
 
       {/* Floating WhatsApp Action */}

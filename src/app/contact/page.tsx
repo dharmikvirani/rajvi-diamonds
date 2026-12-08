@@ -49,16 +49,12 @@ export default async function ContactPage() {
     headerSettings,
     navLinks,
     footerSettings,
-    footerColNav,
-    footerNav,
   ] = await Promise.all([
     getSiteSettings(),
     getPageCms('contact'),
     getHeaderSettings(),
     getWebsiteNavigation('header'),
     getFooterSettings(),
-    getWebsiteNavigation('footer_collections'),
-    getWebsiteNavigation('footer_navigation'),
   ]);
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.rajvidiamonds.com';
@@ -284,8 +280,6 @@ export default async function ContactPage() {
       <Footer
         settings={settings}
         footerSettings={footerSettings}
-        collectionLinks={footerColNav}
-        navigationLinks={footerNav}
       />
     </div>
   );

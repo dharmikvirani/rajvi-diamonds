@@ -72,8 +72,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     headerSettings,
     navLinks,
     footerSettings,
-    footerColNav,
-    footerNav,
   ] = await Promise.all([
     getSiteSettings(),
     getCategories(),
@@ -82,8 +80,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     getHeaderSettings(),
     getWebsiteNavigation('header'),
     getFooterSettings(),
-    getWebsiteNavigation('footer_collections'),
-    getWebsiteNavigation('footer_navigation'),
   ]);
 
   const hasCutCategoriesCms = cmsSections.some((sec) => sec.section_key === 'cut_categories');
@@ -251,8 +247,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         settings={settings}
         theme="light"
         footerSettings={footerSettings}
-        collectionLinks={footerColNav}
-        navigationLinks={footerNav}
       />
 
       {/* Floating WhatsApp Quick Action */}

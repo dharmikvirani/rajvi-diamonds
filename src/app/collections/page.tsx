@@ -55,8 +55,6 @@ export default async function CollectionsPage({ searchParams }: CollectionsPageP
     headerSettings,
     navLinks,
     footerSettings,
-    footerColNav,
-    footerNav,
   ] = await Promise.all([
     getSiteSettings(),
     getCategories(),
@@ -64,8 +62,6 @@ export default async function CollectionsPage({ searchParams }: CollectionsPageP
     getHeaderSettings(),
     getWebsiteNavigation('header'),
     getFooterSettings(),
-    getWebsiteNavigation('footer_collections'),
-    getWebsiteNavigation('footer_navigation'),
   ]);
 
   // Include all active categories so links from Home Cut Categories filter cleanly
@@ -139,8 +135,6 @@ export default async function CollectionsPage({ searchParams }: CollectionsPageP
       <Footer
         settings={settings}
         footerSettings={footerSettings}
-        collectionLinks={footerColNav}
-        navigationLinks={footerNav}
       />
 
       {/* Floating WhatsApp Action */}
