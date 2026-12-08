@@ -1,3 +1,4 @@
+import { serializeJsonLd } from '@/lib/utils';
 import React from 'react';
 import type { Metadata } from 'next';
 import Header from '@/components/public/Header';
@@ -84,7 +85,7 @@ export default async function ContactPage() {
     <div className="min-h-screen bg-[#F7F5F0] text-[#111111] flex flex-col">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbSchema) }}
       />
 
       <Header

@@ -159,7 +159,7 @@ CLOUDINARY_API_SECRET=your-cloudinary-api-secret
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 # Standalone Admin Access Secret Key (configure in your private .env.local)
-ADMIN_SECRET_KEY=your-secure-admin-passkey-min-16-characters
+ADMIN_SECRET_KEY= # Optional. Use a random 32-character or longer key for standalone development.
 ```
 
 ---
@@ -249,16 +249,21 @@ All database queries, mutations, and CSV exports automatically handle this mappi
 
 ## 9. Security & Cloud Integrations
 
-- **Dual Authentication:**
-  - Supabase Auth: Authenticate using Supabase users linked to `admin_users`.
-  - Passkey Fallback: Authenticate using administrator email and `ADMIN_SECRET_KEY` via HMAC-SHA256 signed session cookies.
-- **Rate Limiting:**
-  - `/api/admin/auth`: Enforces brute-force defense (max 10 login attempts per minute per IP).
-  - `/api/inquiries`: Public honeypot field protection + IP rate limiting (max 5 submissions per minute).
+- **Admin authentication.** Production requires an active `admin_users` record linked to a Supabase Auth user and a code from an authenticator app. The login page guides first-time setup. An optional `ADMIN_SECRET_KEY` is accepted during standalone `next dev` sessions without Supabase.
+- **Rate limits.** Login allows 10 attempts per minute per IP and inquiries allow 5 submissions per minute per IP. Hosted instances share the Supabase rate-limit store.
 - **Cloudinary Signed Asset Management:**
   - All image uploads to Cloudinary are signed server-side using SHA-1 timestamps in `/api/upload`.
   - Cloudinary API Secret is strictly kept on the server and is never exposed to client-side bundles.
   - When replacing diamond or category images, old assets are cleaned up safely from Cloudinary only *after* the new database record is successfully committed.
+
+### Rolling out the security migrations
+
+1. Rotate the exposed Cloudinary key pair and the legacy deployment passkey. Redeploy any still-running legacy version with the new configuration so the old credentials stop working. Remove the production passkey after the MFA version is live.
+2. Confirm that an authorized Supabase Auth user has an active record in `admin_users` and that TOTP enrollment and verification are enabled in the Supabase project.
+3. Apply `20240107000000_shared_request_limits.sql` before deploying this application version. Sign in with the authorized user, finish authenticator setup, and verify a normal inquiry submission.
+4. Apply `20240108000000_harden_public_permissions.sql` after the application version is live. Verify published CMS sections and inquiry submission again.
+
+When an existing database has incomplete migration history, compare its schema and policies with the earlier migrations before recording or applying those versions. The public-permissions migration supports deployments that lack the legacy `cms_sections` table.
 
 ---
 
@@ -266,7 +271,9 @@ All database queries, mutations, and CSV exports automatically handle this mappi
 
 The repository includes a comprehensive, automated end-to-end QA audit script covering all 24 critical production assertions.
 
-### Running the Test Suite:
+### Running the Test Suite
+
+For hosted targets, provide `ADMIN_QA_EMAIL`, `ADMIN_QA_PASSWORD`, and a current `ADMIN_QA_TOTP_CODE` for an enrolled admin through the shell environment.
 
 ```bash
 # 1. Run the Core Product, Cloudinary & CRM QA Suite
@@ -280,7 +287,7 @@ TARGET_URL=https://rajvi-diamonds.vercel.app node scripts/e2e_cms_qa.mjs
 ```
 
 ### Test Coverage (24/24 Assertions):
-1. **Admin Authentication Flow:** Bad credential rejection, Master Passkey HMAC login, session issuance, and logout clearing.
+1. **Admin Authentication Flow:** Invalid credential rejection, authenticator verification, session issuance, and logout clearing.
 2. **Access Control & Route Protection:** Unauthorized `/admin` redirection, unauthorized `/api/admin` rejection, unauthorized `/api/upload` rejection, and authenticated dashboard access.
 3. **Cloudinary Asset Uploads:** Single image upload, secondary gallery view upload, and Cloudinary CDN reachability (HTTP 200).
 4. **Diamond Product CRUD:** Diamond creation (`save_diamond`), Supabase persistence verification, public website live rendering, gallery reordering, and automated teardown cleanup.

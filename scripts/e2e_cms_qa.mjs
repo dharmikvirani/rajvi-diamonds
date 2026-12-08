@@ -1,3 +1,4 @@
+import { signInQaAdmin } from './qa-admin-login.mjs';
 import fs from 'fs';
 import crypto from 'crypto';
 
@@ -22,7 +23,6 @@ if (fs.existsSync('.env.local')) {
 }
 
 const TARGET_URL = process.env.TARGET_URL || 'http://localhost:3005';
-const ADMIN_SECRET = env.ADMIN_SECRET_KEY;
 
 const results = [];
 
@@ -62,16 +62,8 @@ async function runCMSAudit() {
       'Status 401 Unauthorized'
     );
 
-    // 1B: Login with valid admin passkey
-    const loginRes = await fetch(`${TARGET_URL}/api/admin/auth`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'login',
-        email: 'admin@rajvidiamonds.com',
-        password: ADMIN_SECRET,
-      }),
-    });
+    // 1B: Login with authorized admin credentials
+    const loginRes = await signInQaAdmin(TARGET_URL, env);
     const loginData = await loginRes.json();
     const setCookie = loginRes.headers.get('set-cookie');
     if (setCookie) {
@@ -79,7 +71,7 @@ async function runCMSAudit() {
     }
     logTest(
       'CMS-AUTH-02',
-      'Admin Login via Master Passkey & Session Cookie Issuance',
+      'Admin Login & Session Cookie Issuance',
       loginRes.status === 200 && loginData.success && !!sessionCookie,
       `Status ${loginRes.status}, Cookie: ${sessionCookie ? 'Issued' : 'Missing'}`,
       'Status 200, success: true, cookie issued'

@@ -1,3 +1,4 @@
+import { signInQaAdmin } from './qa-admin-login.mjs';
 import fs from 'fs';
 import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
@@ -23,7 +24,6 @@ if (fs.existsSync('.env.local')) {
 }
 
 const PROD_BASE = process.env.BASE_URL || process.env.TARGET_URL || (env.NEXT_PUBLIC_SITE_URL && !env.NEXT_PUBLIC_SITE_URL.includes('localhost') ? env.NEXT_PUBLIC_SITE_URL : 'https://rajvi-diamonds.vercel.app');
-const ADMIN_SECRET = env.ADMIN_SECRET_KEY;
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -75,25 +75,19 @@ async function runQA() {
       'Status 401, success: false'
     );
 
-    // 1B: Valid login via Master Passkey
-    const goodLoginRes = await fetch(`${PROD_BASE}/api/admin/auth`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'login', email: 'admin@rajvidiamonds.com', password: ADMIN_SECRET }),
-    });
+    // 1B: Valid administrator login
+    const goodLoginRes = await signInQaAdmin(PROD_BASE, env);
     const goodLoginData = await goodLoginRes.json();
     const setCookieHeader = goodLoginRes.headers.get('set-cookie') || '';
     const cookieMatch = setCookieHeader.match(/rajvi_admin_session=([^;]+)/);
     sessionCookie = cookieMatch ? cookieMatch[1] : '';
 
-    const decodedCookie = decodeURIComponent(sessionCookie);
-    const isSigned = decodedCookie.startsWith('signed:');
     logTest(
       'TEST-01B',
-      'Admin Login with Master Passkey & Signed Token Issuance',
-      goodLoginRes.status === 200 && goodLoginData.success && isSigned,
-      `Status ${goodLoginRes.status}, isSigned: ${isSigned}, cookieLength: ${sessionCookie.length}`,
-      'Status 200, success: true, signed HMAC cookie issued'
+      'Admin Login & Session Issuance',
+      goodLoginRes.status === 200 && goodLoginData.success && !!sessionCookie,
+      `Status ${goodLoginRes.status}, cookie issued: ${Boolean(sessionCookie)}`,
+      'Status 200, success: true, session cookie issued'
     );
 
     // 1C: Logout
@@ -113,18 +107,6 @@ async function runQA() {
     );
   } catch (err) {
     logTest('TEST-01', 'Admin Auth Flow', false, err.message, 'Successful auth cycle', err.stack);
-  }
-
-  // Re-acquire session for subsequent admin tests
-  {
-    const reLogin = await fetch(`${PROD_BASE}/api/admin/auth`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'login', email: 'admin@rajvidiamonds.com', password: ADMIN_SECRET }),
-    });
-    const header = reLogin.headers.get('set-cookie') || '';
-    const match = header.match(/rajvi_admin_session=([^;]+)/);
-    sessionCookie = match ? match[1] : '';
   }
 
   // ----------------------------------------------------
@@ -660,7 +642,7 @@ async function runQA() {
         foundSecretName = 'SUPABASE_SERVICE_ROLE_KEY';
         break;
       }
-      if (text.includes('8_lSV1V4lN5BUOtvO3cHpfa6IwQ')) {
+      if (env.CLOUDINARY_API_SECRET && text.includes(env.CLOUDINARY_API_SECRET)) {
         secretFound = true;
         foundSecretName = 'CLOUDINARY_API_SECRET';
         break;

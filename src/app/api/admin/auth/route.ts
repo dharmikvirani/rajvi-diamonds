@@ -1,156 +1,107 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient, createAdminClient } from '@/lib/supabase';
-import { signAdminToken } from '@/lib/auth';
+import {
+  ADMIN_COOKIE_NAME,
+  LOCAL_SESSION_SECONDS,
+  isActiveAdmin,
+  localAdminSecret,
+  safeEqual,
+  signLocalAdminSession,
+} from '@/lib/auth';
+import { consumeRequestLimit, isSameOrigin } from '@/lib/request-security';
+import { createClient } from '@/lib/supabase';
 
-const ADMIN_COOKIE_NAME = 'rajvi_admin_session';
+function fail(error: string, status: number) {
+  return NextResponse.json({ success: false, error }, { status });
+}
 
-// Rate limiting map for admin login attempts (IP -> timestamps)
-const loginAttemptMap = new Map<string, number[]>();
-const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
-const MAX_LOGIN_ATTEMPTS = 5;
+function authenticated(token: string, maxAge: number) {
+  const response = NextResponse.json({ success: true });
+  response.cookies.set(ADMIN_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/',
+    maxAge,
+  });
+  return response;
+}
 
 export async function POST(request: NextRequest) {
-  try {
-    const { action, email, password } = await request.json();
+  if (!isSameOrigin(request)) return fail('Invalid request origin', 403);
+  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+    return fail('Expected JSON', 415);
+  }
 
-    if (action === 'logout') {
-      const response = NextResponse.json({ success: true, message: 'Logged out successfully' });
+  try {
+    const body = await request.json().catch(() => null);
+    if (body?.action === 'logout') {
+      const response = NextResponse.json({ success: true });
       response.cookies.delete(ADMIN_COOKIE_NAME);
       return response;
     }
+    if (body?.action !== 'login') return fail('Invalid action', 400);
 
-    if (action === 'login') {
-      // 1. IP Rate Limiting Check
-      const ip =
-        request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-        request.headers.get('x-real-ip') ||
-        'anonymous';
-
-      const now = Date.now();
-      const attempts = (loginAttemptMap.get(ip) || []).filter(
-        (ts) => now - ts < RATE_LIMIT_WINDOW_MS
-      );
-
-      if (attempts.length >= MAX_LOGIN_ATTEMPTS) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'Too many login attempts. Please wait 1 minute before trying again.',
-          },
-          { status: 429 }
-        );
-      }
-
-      if (!email || !password) {
-        attempts.push(now);
-        loginAttemptMap.set(ip, attempts);
-        return NextResponse.json(
-          { success: false, error: 'Email and password are required' },
-          { status: 400 }
-        );
-      }
-
-      const normalizedEmail = email.trim().toLowerCase();
-
-      // 2. Direct Master Passkey Check (Instant access using ADMIN_SECRET_KEY configured in .env)
-      const envSecret = process.env.ADMIN_SECRET_KEY;
-      if (
-        envSecret &&
-        envSecret.trim() !== '' &&
-        password === envSecret
-      ) {
-        // Successful login: reset rate limit for this IP
-        loginAttemptMap.delete(ip);
-
-        const response = NextResponse.json({
-          success: true,
-          message: 'Authenticated successfully via master passkey',
-        });
-
-        const signedToken = signAdminToken(envSecret);
-
-        response.cookies.set(ADMIN_COOKIE_NAME, signedToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          maxAge: 60 * 60 * 24 * 7,
-          path: '/',
-        });
-
-        return response;
-      }
-
-      // 3. Authenticate via Supabase Auth (if registered in Supabase Authentication)
-      const supabase = createClient();
-      if (supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: normalizedEmail,
-          password,
-        });
-
-        if (error || !data.session) {
-          attempts.push(now);
-          loginAttemptMap.set(ip, attempts);
-          return NextResponse.json(
-            { success: false, error: 'Invalid administrator credentials' },
-            { status: 401 }
-          );
-        }
-
-        // Verify user is an active admin in admin_users table
-        const adminDb = createAdminClient();
-        if (adminDb) {
-          const { data: adminRecord, error: adminErr } = await adminDb
-            .from('admin_users')
-            .select('id, role, is_active')
-            .eq('auth_user_id', data.user.id)
-            .eq('is_active', true)
-            .single();
-
-          if (adminErr || !adminRecord) {
-            attempts.push(now);
-            loginAttemptMap.set(ip, attempts);
-            return NextResponse.json(
-              { success: false, error: 'Access denied: User is not an authorized administrator' },
-              { status: 403 }
-            );
-          }
-        }
-
-        // Successful login: reset rate limit
-        loginAttemptMap.delete(ip);
-
-        const response = NextResponse.json({
-          success: true,
-          message: 'Authenticated successfully via Supabase Auth',
-        });
-
-        response.cookies.set(ADMIN_COOKIE_NAME, data.session.access_token, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          maxAge: 60 * 60 * 24 * 7,
-          path: '/',
-        });
-
-        return response;
-      }
-
-      attempts.push(now);
-      loginAttemptMap.set(ip, attempts);
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            'Authentication failed. Please verify your credentials or configure Supabase Auth in your environment.',
-        },
-        { status: 401 }
-      );
+    const { email, password, code, factorId } = body;
+    if (typeof email !== 'string' || !email.trim() || email.length > 254 ||
+        typeof password !== 'string' || !password || password.length > 1024 ||
+        (code !== undefined && (typeof code !== 'string' || !/^\d{6}$/.test(code))) ||
+        (factorId !== undefined && (typeof factorId !== 'string' || factorId.length > 64))) {
+      return fail('Invalid sign-in details', 400);
+    }
+    if (!await consumeRequestLimit(request, 'admin-login', 10)) {
+      return fail('Too many sign-in attempts. Try again in one minute.', 429);
     }
 
-    return NextResponse.json({ success: false, error: 'Invalid action' }, { status: 400 });
-  } catch (error: any) {
-    console.error('Admin auth error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    const secret = localAdminSecret();
+    if (secret && safeEqual(password, secret)) {
+      return authenticated(signLocalAdminSession(secret), LOCAL_SESSION_SECONDS);
+    }
+
+    const supabase = createClient();
+    if (!supabase) return fail('Invalid administrator credentials', 401);
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    if (error || !data.session || !data.user || !await isActiveAdmin(data.user.id)) {
+      return fail('Invalid administrator credentials', 401);
+    }
+
+    const factorList = await supabase.auth.mfa.listFactors();
+    if (factorList.error || !factorList.data) return fail('Could not check your authenticator.', 503);
+
+    const factors = factorList.data.all;
+    const verified = factors.filter((factor) => factor.status === 'verified');
+    const totp = verified.find((factor) => factor.factor_type === 'totp');
+
+    if (verified.length && !totp) {
+      return fail('This administrator account needs an authenticator app configured in Supabase.', 403);
+    }
+
+    if (!code && totp) {
+      return NextResponse.json({ success: true, mfaRequired: true });
+    }
+    if (!code) {
+      const enrollment = await supabase.auth.mfa.enroll({ factorType: 'totp', issuer: 'Rajvi Diamonds' });
+      if (enrollment.error || !enrollment.data) return fail('Could not set up an authenticator app.', 503);
+      return NextResponse.json({
+        success: true,
+        mfaRequired: true,
+        setup: { factorId: enrollment.data.id, secret: enrollment.data.totp.secret },
+      }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+
+    const factor = totp ?? factors.find((candidate) =>
+      candidate.id === factorId && candidate.factor_type === 'totp' && candidate.status === 'unverified'
+    );
+    if (!factor) return fail('Restart sign-in to set up your authenticator app.', 400);
+
+    const verification = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+    if (verification.error || !verification.data) return fail('Invalid authenticator code', 401);
+
+    return authenticated(verification.data.access_token, verification.data.expires_in);
+  } catch {
+    return fail('Admin sign-in is temporarily unavailable.', 503);
   }
 }

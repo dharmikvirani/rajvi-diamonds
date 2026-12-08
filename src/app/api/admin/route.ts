@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { getAdminSession } from '@/lib/auth';
+import { isSameOrigin } from '@/lib/request-security';
 import {
   saveDiamond,
   deleteDiamond,
@@ -34,6 +35,13 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ success: false, error: 'Invalid request origin' }, { status: 403 });
+  }
+  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+    return NextResponse.json({ success: false, error: 'Expected JSON' }, { status: 415 });
+  }
+
   try {
     const session = await getAdminSession();
     if (!session.isAdmin) {

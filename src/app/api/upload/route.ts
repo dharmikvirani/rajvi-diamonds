@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getAdminSession } from '@/lib/auth';
+import { isSameOrigin } from '@/lib/request-security';
 import { getCloudinaryConfig, isCloudinaryConfigured } from '@/lib/cloudinary';
 import { stripCloudinaryVideoAudio } from '@/lib/utils';
 
@@ -31,6 +32,10 @@ function resolveUploadTarget(kind: string | null) {
  * and 360° spins can upload directly from the admin browser without hitting serverless body limits.
  */
 export async function GET(request: NextRequest) {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ success: false, error: 'Invalid request origin' }, { status: 403 });
+  }
+
   try {
     const session = await getAdminSession();
     if (!session.isAdmin) {
@@ -61,7 +66,7 @@ export async function GET(request: NextRequest) {
       folder,
       resourceType,
       uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
-    });
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error: any) {
     console.error('Cloudinary sign error:', error);
     return NextResponse.json(
@@ -72,6 +77,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ success: false, error: 'Invalid request origin' }, { status: 403 });
+  }
+
   try {
     // 1. Verify admin session
     const session = await getAdminSession();

@@ -16,7 +16,7 @@ import {
   Download,
   Trash2,
 } from 'lucide-react';
-import { formatDate, generateWhatsAppUrl } from '@/lib/utils';
+import { escapeCsvCell, formatDate, generateWhatsAppUrl } from '@/lib/utils';
 import ConfirmationModal from '@/components/admin/ConfirmationModal';
 import { useToast } from '@/components/admin/AdminToast';
 
@@ -173,34 +173,32 @@ export default function InquiriesClient({
     ];
 
     const rows = filtered.map((i) => [
-      `"${formatDate(i.created_at)}"`,
-      `"${(i.full_name || '').replace(/"/g, '""')}"`,
-      `"${(i.email || '').replace(/"/g, '""')}"`,
-      `"${(i.phone || '').replace(/"/g, '""')}"`,
-      `"${(i.company_name || '').replace(/"/g, '""')}"`,
-      `"${(i.inquiry_type || '').replace(/"/g, '""')}"`,
-      `"${(i.diamond_name || '').replace(/"/g, '""')}"`,
-      `"${(i.selected_size || '').replace(/"/g, '""')}"`,
-      `"${(i.selected_color || '').replace(/"/g, '""')}"`,
-      `"${(i.selected_clarity || '').replace(/"/g, '""')}"`,
-      `"${(i.status || '').replace(/"/g, '""')}"`,
-      `"${(i.message || '').replace(/"/g, '""').replace(/\n/g, ' ')}"`,
-      `"${(i.internal_notes || '').replace(/"/g, '""').replace(/\n/g, ' ')}"`,
+      formatDate(i.created_at),
+      i.full_name,
+      i.email,
+      i.phone,
+      i.company_name,
+      i.inquiry_type,
+      i.diamond_name,
+      i.selected_size,
+      i.selected_color,
+      i.selected_clarity,
+      i.status,
+      i.message,
+      i.internal_notes,
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,\uFEFF' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map(escapeCsvCell).join(','))
+      .join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csvContent], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `rajvi_diamonds_inquiries_${new Date().toISOString().split('T')[0]}.csv`
-    );
+    link.href = url;
+    link.download = `rajvi_diamonds_inquiries_${new Date().toISOString().split('T')[0]}.csv`;
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
     showToast(`Exported ${filtered.length} inquiries to CSV spreadsheet.`, 'success');
   };
 

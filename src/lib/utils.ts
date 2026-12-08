@@ -5,6 +5,18 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** Serializes structured data for an inline HTML script element. */
+export function serializeJsonLd(value: object): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+/** Keeps CSV cells containing contact or inquiry text from being interpreted as formulas. */
+export function escapeCsvCell(value: string | null | undefined): string {
+  const text = value ?? '';
+  const safeText = /^[\t\r\n]|^\s*[=+\-@＝＋－＠]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replace(/"/g, '""')}"`;
+}
+
 /**
  * Format diamond size in millimeters (e.g. "4.5 mm")
  */

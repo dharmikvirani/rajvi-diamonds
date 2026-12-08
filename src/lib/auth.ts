@@ -1,118 +1,82 @@
 import { cookies } from 'next/headers';
-import crypto from 'crypto';
-import { createAdminClient, createClient } from './supabase';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createAdminClient, createClient, isSupabaseConfigured } from './supabase';
 
-const ADMIN_COOKIE_NAME = 'rajvi_admin_session';
+export const ADMIN_COOKIE_NAME = 'rajvi_admin_session';
+export const LOCAL_SESSION_SECONDS = 60 * 60;
 
 export interface AuthSession {
   isAdmin: boolean;
   email?: string;
-  userId?: string;
 }
 
-/**
- * Generates an HMAC-signed session token for the admin master passkey.
- */
-export function signAdminToken(secretKey: string): string {
+export function localAdminSecret(): string | undefined {
+  if (process.env.NODE_ENV !== 'development' || isSupabaseConfigured()) return;
+  const secret = process.env.ADMIN_SECRET_KEY;
+  if (secret && secret.length >= 32) return secret;
+}
+
+export function safeEqual(value: string, expected: string): boolean {
+  const left = Buffer.from(value);
+  const right = Buffer.from(expected);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+export function signLocalAdminSession(secret: string): string {
   const timestamp = Date.now().toString();
-  const signature = crypto
-    .createHmac('sha256', secretKey)
-    .update(`rajvi-admin-session:${timestamp}`)
-    .digest('hex');
-  return `signed:${timestamp}:${signature}`;
+  const signature = createHmac('sha256', secret).update(timestamp).digest('hex');
+  return `local:${timestamp}:${signature}`;
 }
 
-/**
- * Validates an admin session token against the secret key with timing-safe comparison.
- * Supports both HMAC-signed tokens and direct secret matching for backward compatibility.
- */
-export function verifyAdminToken(token: string, secretKey: string): boolean {
-  if (!token || !secretKey) return false;
-  if (token === secretKey) return true;
+export async function isActiveAdmin(userId: string): Promise<boolean> {
+  const adminDb = createAdminClient();
+  if (!adminDb) return false;
 
-  if (token.startsWith('signed:')) {
-    const parts = token.split(':');
-    if (parts.length === 3) {
-      const timestamp = parseInt(parts[1], 10);
-      const signature = parts[2];
-      const maxAgeMs = 7 * 24 * 60 * 60 * 1000; // 7 days
-      if (isNaN(timestamp) || Date.now() - timestamp > maxAgeMs) return false;
+  const { data, error } = await adminDb
+    .from('admin_users')
+    .select('id')
+    .eq('auth_user_id', userId)
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
 
-      const expectedSignature = crypto
-        .createHmac('sha256', secretKey)
-        .update(`rajvi-admin-session:${parts[1]}`)
-        .digest('hex');
-
-      if (signature.length !== expectedSignature.length) return false;
-      return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
-    }
-  }
-
-  return false;
+  return !error && Boolean(data);
 }
 
-/**
- * Checks if current request is authenticated as an administrator.
- * Strictly verifies against Supabase Auth or explicit server environment secret.
- * Zero hardcoded credentials or bypasses.
- */
 export async function getAdminSession(): Promise<AuthSession> {
-  const cookieStore = cookies();
-  const sessionToken = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
+  const token = (await cookies()).get(ADMIN_COOKIE_NAME)?.value;
+  if (!token) return { isAdmin: false };
 
-  if (!sessionToken || sessionToken.trim() === '') {
+  const secret = localAdminSecret();
+  if (secret && token.startsWith('local:')) {
+    const match = /^local:(\d{13}):([a-f0-9]{64})$/.exec(token);
+    if (match) {
+      const [, timestamp, signature] = match;
+      const age = Date.now() - Number(timestamp);
+      const expected = createHmac('sha256', secret).update(timestamp).digest('hex');
+      if (age >= 0 && age < LOCAL_SESSION_SECONDS * 1000 && safeEqual(signature, expected)) {
+        return { isAdmin: true, email: 'Local administrator' };
+      }
+    }
     return { isAdmin: false };
   }
 
-  // 1. Controlled Environment Secret Check (Cryptographically verified)
-  const envSecret = process.env.ADMIN_SECRET_KEY;
-  if (envSecret && envSecret.trim() !== '' && verifyAdminToken(sessionToken, envSecret)) {
-    return {
-      isAdmin: true,
-      email: 'admin@rajvidiamonds.com',
-      userId: 'env-authorized-admin',
-    };
-  }
-
-  // 2. Verify via Supabase Auth (when user logs in with Supabase email & password)
   const supabase = createClient();
-  if (supabase) {
-    try {
-      const {
-        data: { user },
-        error,
-      } = await supabase.auth.getUser(sessionToken);
+  if (!supabase) return { isAdmin: false };
 
-      if (!error && user) {
-        // Verify user is an active admin in admin_users table
-        const adminDb = createAdminClient();
-        if (adminDb) {
-          const { data: adminRecord, error: adminErr } = await adminDb
-            .from('admin_users')
-            .select('id, role, is_active')
-            .eq('auth_user_id', user.id)
-            .eq('is_active', true)
-            .single();
-
-          if (!adminErr && adminRecord) {
-            return {
-              isAdmin: true,
-              email: user.email,
-              userId: user.id,
-            };
-          }
-        } else {
-          // If adminDb service key is not configured, fall back to checking if user is authenticated
-          return {
-            isAdmin: true,
-            email: user.email,
-            userId: user.id,
-          };
-        }
-      }
-    } catch {
-      // Supabase verification error
+  try {
+    const { data: { user }, error } = await supabase.auth.getUser(token);
+    if (error || !user || !user.factors?.some(({ status }) => status === 'verified')) {
+      return { isAdmin: false };
     }
+
+    // Auth has verified the JWT above. Read its assurance level from the same token.
+    const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    if (claims.aal === 'aal2' && await isActiveAdmin(user.id)) {
+      return { isAdmin: true, email: user.email };
+    }
+  } catch {
+    return { isAdmin: false };
   }
 
   return { isAdmin: false };

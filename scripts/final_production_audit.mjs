@@ -1,3 +1,4 @@
+import { signInQaAdmin } from './qa-admin-login.mjs';
 import fs from 'fs';
 import crypto from 'crypto';
 
@@ -22,7 +23,7 @@ if (fs.existsSync('.env.local')) {
 }
 
 const TARGET_URL = process.env.TARGET_URL || 'https://rajvi-diamonds.vercel.app';
-const ADMIN_SECRET = env.ADMIN_SECRET_KEY || 'RajviLuxurySecure2024!';
+const ADMIN_SECRET = env.ADMIN_SECRET_KEY;
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -64,27 +65,19 @@ async function runProductionAudit() {
     logTest(
       'SECURITY',
       'SEC-01',
-      'Reject Invalid Admin Passkey',
+      'Reject Invalid Admin Credentials',
       badLoginRes.status === 401 && !badLoginData.success,
       `Status ${badLoginRes.status}`,
       'Status 401'
     );
   } catch (err) {
-    logTest('SECURITY', 'SEC-01', 'Reject Invalid Admin Passkey', false, err.message, '401');
+    logTest('SECURITY', 'SEC-01', 'Reject Invalid Admin Credentials', false, err.message, '401');
   }
 
-  // 1.2 Master passkey login & cookie security flags
+  // 1.2 Admin login & cookie security flags
   let cookieHeaderVal = '';
   try {
-    const goodLoginRes = await fetch(`${TARGET_URL}/api/admin/auth`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'login',
-        email: 'admin@rajvidiamonds.com',
-        password: ADMIN_SECRET,
-      }),
-    });
+    const goodLoginRes = await signInQaAdmin(TARGET_URL, env);
     const setCookie = goodLoginRes.headers.get('set-cookie');
     cookieHeaderVal = setCookie || '';
     if (setCookie) {
@@ -97,7 +90,7 @@ async function runProductionAudit() {
     logTest(
       'SECURITY',
       'SEC-02',
-      'Admin Master Passkey Login & Session Cookie Issuance',
+      'Admin Login & Session Cookie Issuance',
       goodLoginRes.status === 200 && !!sessionCookie,
       `Status ${goodLoginRes.status}, Cookie: ${sessionCookie ? 'Issued' : 'Missing'}`,
       'Status 200 with session cookie'
@@ -112,7 +105,7 @@ async function runProductionAudit() {
       'HttpOnly, SameSite, Path=/'
     );
   } catch (err) {
-    logTest('SECURITY', 'SEC-02', 'Admin Master Passkey Login', false, err.message, '200');
+    logTest('SECURITY', 'SEC-02', 'Admin Login', false, err.message, '200');
   }
 
   const authHeaders = {

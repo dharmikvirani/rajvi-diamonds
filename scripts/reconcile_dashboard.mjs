@@ -1,3 +1,4 @@
+import { signInQaAdmin } from './qa-admin-login.mjs';
 import fs from 'fs';
 
 const envContent = fs.readFileSync('.env.local', 'utf8');
@@ -6,6 +7,8 @@ for (const line of envContent.split('\n')) {
   const [k, v] = line.split('=');
   if (k && v) env[k.trim()] = v.trim();
 }
+
+Object.assign(env, process.env);
 
 async function reconcile() {
   const headers = {
@@ -29,12 +32,9 @@ async function reconcile() {
   const dbPendingInquiries = inqs.filter(i => i.status === 'New' || i.status === 'Contacted' || i.status === 'In Progress').length;
 
   // 2. Fetch live Admin Dashboard HTML
-  const loginRes = await fetch('https://rajvi-diamonds.vercel.app/api/admin/auth', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'login', email: 'admin@rajvidiamonds.com', password: env.ADMIN_SECRET_KEY }),
-  });
+  const loginRes = await signInQaAdmin('https://rajvi-diamonds.vercel.app', env);
   const cookieHeader = loginRes.headers.get('set-cookie');
+  if (!loginRes.ok || !cookieHeader) throw new Error('Admin login failed. Check your credentials and current authenticator code.');
   const dashRes = await fetch('https://rajvi-diamonds.vercel.app/admin', {
     headers: { cookie: cookieHeader ? cookieHeader.split(';')[0] : '' },
   });

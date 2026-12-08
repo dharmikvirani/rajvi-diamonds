@@ -37,13 +37,13 @@ During the initial audit pass, **3 Critical Security Vulnerabilities**, **2 High
 ### 1.2 Detailed Security Vulnerabilities & Remediation
 
 #### Vulnerability SEC-01 (CRITICAL): Hardcoded Admin Password Exposed in Login UI & Codebase
-* **Vulnerability Description:** The admin login component (`src/app/admin/login/page.tsx`) rendered an open HTML block explicitly displaying the hardcoded administrative credentials (`admin@rajvidiamonds.com / RajviLuxurySecure2024!`). In addition, `auth.ts` and `api/admin/auth/route.ts` contained a default fallback constant allowing anyone to bypass authentication.
+* **Vulnerability Description:** The admin login component (`src/app/admin/login/page.tsx`) rendered an open HTML block explicitly displaying the hardcoded administrative credentials (`admin@rajvidiamonds.com / [redacted legacy credential]`). In addition, `auth.ts` and `api/admin/auth/route.ts` contained a default fallback constant allowing anyone to bypass authentication.
 * **Remediation Implemented:**
   1. Removed the entire credentials disclosure block from `src/app/admin/login/page.tsx`.
   2. Removed `DEFAULT_FALLBACK_SECRET` from `src/app/api/admin/auth/route.ts` and `src/lib/auth.ts`.
   3. Replaced `ADMIN_SECRET_KEY` in `.env.example` and `README.md` with generic placeholders requiring >= 16 characters.
   4. Updated `.env.local` to use a dedicated, private passkey.
-* **Verification:** Tested `POST /api/admin/auth` with the legacy credentials `RajviLuxurySecure2024!`. The server responded with HTTP 401: `{"success":false,"error":"Authentication failed. Please verify your credentials..."}`. Tested with an invalid password; also returned HTTP 401. Tested with the authorized private key; successfully returned HTTP 200 and set `rajvi_admin_session` cookie.
+* **Verification:** Tested `POST /api/admin/auth` with the legacy credentials `[redacted legacy credential]`. The server responded with HTTP 401: `{"success":false,"error":"Authentication failed. Please verify your credentials..."}`. Tested with an invalid password; also returned HTTP 401. Tested with the authorized private key; successfully returned HTTP 200 and set `rajvi_admin_session` cookie.
 
 #### Vulnerability SEC-02 (CRITICAL): Server-Side Information Leak of Inquiries & Internal Notes via Next.js RSC
 * **Vulnerability Description:** In Next.js App Router, server components evaluated under `src/app/admin/layout.tsx` executed on the server before passing rendered children to `AdminLayoutClient.tsx`. Because `AdminLayoutClient` relied solely on a client-side `useEffect` (`router.push('/admin/login')`), an unauthenticated attacker curling `http://localhost:3000/admin/inquiries` received full HTML and serialized React Server Component (RSC) JSON containing trade inquiries, customer phone numbers, emails, and staff internal notes (`internal_notes`).

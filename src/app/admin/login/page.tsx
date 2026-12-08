@@ -2,13 +2,13 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import { Lock, Mail, Loader2, ShieldCheck, AlertCircle } from 'lucide-react';
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [mfa, setMfa] = useState<{ setup?: { factorId: string; secret: string } } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,7 +27,12 @@ export default function AdminLoginPage() {
       const res = await fetch('/api/admin/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'login', email, password }),
+        body: JSON.stringify({
+          action: 'login',
+          email,
+          password,
+          ...(mfa ? { code, factorId: mfa.setup?.factorId } : {}),
+        }),
       });
 
       const data = await res.json();
@@ -35,6 +40,10 @@ export default function AdminLoginPage() {
         throw new Error(data.error || 'Authentication failed. Please verify credentials.');
       }
 
+      if (data.mfaRequired) {
+        setMfa({ setup: data.setup });
+        return;
+      }
       window.location.href = '/admin';
     } catch (err: any) {
       setError(err.message || 'Authentication error');
@@ -75,51 +84,87 @@ export default function AdminLoginPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label
-              htmlFor="admin-email"
-              className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5"
-            >
-              Admin Identifier / Email
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-rajvi-offWhite/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          {mfa ? (
+            <div>
+              {mfa.setup && (
+                <p className="mb-4 text-sm text-rajvi-offWhite">
+                  Add Rajvi Diamonds to your authenticator app using this setup key.
+                  <code className="mt-2 block break-all select-all">{mfa.setup.secret}</code>
+                </p>
+              )}
+              <label htmlFor="admin-code" className="mb-2 block text-sm text-rajvi-offWhite">
+                Authenticator code
+              </label>
               <input
-                id="admin-email"
-                name="email"
+                id="admin-code"
                 type="text"
-                placeholder="admin@rajvidiamonds.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
                 required
-                autoComplete="username"
-                className="w-full pl-10 pr-4 py-2.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[13px] font-sans text-rajvi-offWhite placeholder:text-rajvi-offWhite/40 focus:outline-none focus:border-rajvi-gold transition-colors"
+                className="w-full rounded-sm border border-rajvi-borderDark bg-[#1F1E1A] px-4 py-2.5 text-rajvi-offWhite"
               />
+              <button
+                type="button"
+                className="mt-3 text-sm text-rajvi-gold"
+                onClick={() => { setMfa(null); setCode(''); setError(null); }}
+              >
+                Back to sign-in
+              </button>
             </div>
-          </div>
+          ) : (
+            <>
+              <div>
+                <label
+                  htmlFor="admin-email"
+                  className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5"
+                >
+                  Admin email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-rajvi-offWhite/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="admin-email"
+                    name="email"
+                    type="text"
+                    placeholder="admin@rajvidiamonds.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    autoComplete="username"
+                    className="w-full pl-10 pr-4 py-2.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[13px] font-sans text-rajvi-offWhite placeholder:text-rajvi-offWhite/40 focus:outline-none focus:border-rajvi-gold transition-colors"
+                  />
+                </div>
+              </div>
 
-          <div>
-            <label
-              htmlFor="admin-password"
-              className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5"
-            >
-              Secret Passkey
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-rajvi-offWhite/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                id="admin-password"
-                name="password"
-                type="password"
-                placeholder="••••••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="w-full pl-10 pr-4 py-2.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[13px] font-sans text-rajvi-offWhite placeholder:text-rajvi-offWhite/40 focus:outline-none focus:border-rajvi-gold transition-colors"
-              />
-            </div>
-          </div>
+              <div>
+                <label
+                  htmlFor="admin-password"
+                  className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-rajvi-offWhite/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="admin-password"
+                    name="password"
+                    type="password"
+                    placeholder="••••••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    autoComplete="current-password"
+                    className="w-full pl-10 pr-4 py-2.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[13px] font-sans text-rajvi-offWhite placeholder:text-rajvi-offWhite/40 focus:outline-none focus:border-rajvi-gold transition-colors"
+                  />
+                </div>
+              </div>
+
+            </>
+          )}
 
           <button
             type="submit"
@@ -134,7 +179,7 @@ export default function AdminLoginPage() {
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                <span>Access Admin Portal</span>
+                <span>{mfa ? 'Verify code' : 'Sign in'}</span>
               </>
             )}
           </button>

@@ -15,14 +15,6 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // If already authenticated and visiting /admin/login, redirect to /admin
-  if (pathname === '/admin/login') {
-    if (sessionCookie && sessionCookie.trim() !== '') {
-      const adminUrl = new URL('/admin', request.url);
-      return NextResponse.redirect(adminUrl);
-    }
-  }
-
   return NextResponse.next();
 }
 

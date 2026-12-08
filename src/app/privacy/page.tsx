@@ -1,3 +1,4 @@
+import { serializeJsonLd } from '@/lib/utils';
 import React from 'react';
 import type { Metadata } from 'next';
 import Header from '@/components/public/Header';
@@ -71,7 +72,7 @@ export default async function PrivacyPage() {
     <div className="min-h-screen bg-rajvi-offWhite text-rajvi-textDark flex flex-col">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbSchema) }}
       />
       <Header
         whatsappNumber={settings.whatsapp_number}

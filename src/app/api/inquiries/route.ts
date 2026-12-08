@@ -1,37 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { validateInquiryForm } from '@/lib/validations';
 import { submitInquiry } from '@/lib/db';
-
-// Simple in-memory rate limiting map (IP -> timestamps)
-const rateLimitMap = new Map<string, number[]>();
-const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
-const MAX_REQUESTS_PER_WINDOW = 5;
+import { consumeRequestLimit } from '@/lib/request-security';
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. IP Rate Limiting
-    const ip =
-      request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-      request.headers.get('x-real-ip') ||
-      'anonymous';
-
-    const now = Date.now();
-    const timestamps = (rateLimitMap.get(ip) || []).filter(
-      (ts) => now - ts < RATE_LIMIT_WINDOW_MS
-    );
-
-    if (timestamps.length >= MAX_REQUESTS_PER_WINDOW) {
+    if (!await consumeRequestLimit(request, 'inquiry', 5)) {
       return NextResponse.json(
-        {
-          success: false,
-          error: 'Rate limit reached. Please wait a minute before submitting another inquiry.',
-        },
+        { success: false, error: 'Rate limit reached. Please wait a minute before submitting another inquiry.' },
         { status: 429 }
       );
     }
-
-    timestamps.push(now);
-    rateLimitMap.set(ip, timestamps);
 
     // 2. Parse payload
     const body = await request.json();

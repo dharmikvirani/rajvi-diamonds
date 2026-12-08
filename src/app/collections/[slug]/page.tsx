@@ -1,3 +1,4 @@
+import { serializeJsonLd } from '@/lib/utils';
 import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -132,11 +133,11 @@ export default async function DiamondDetailPage({ params, searchParams }: Diamon
     <div className="min-h-screen bg-rajvi-offWhite text-rajvi-textDark flex flex-col pb-24 md:pb-0">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(productSchema) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbSchema) }}
       />
 
       <Header

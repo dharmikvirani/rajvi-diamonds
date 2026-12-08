@@ -1056,7 +1056,15 @@ export async function deleteInquiry(id: string): Promise<boolean> {
 export async function getSiteSettings(): Promise<SiteSettings> {
   const supabase = createClient();
   if (supabase) {
-    const { data, error } = await supabase.from('site_settings').select('*');
+    const { data, error } = await supabase
+      .from('site_settings')
+      .select('setting_key, setting_value')
+      .in('setting_key', [
+        ...Object.keys(initialSiteSettings),
+        'linkedin_url',
+        'google_maps_url',
+        'business_hours',
+      ]);
     if (!error && data && data.length > 0) {
       const store = readLocalStore();
       const settingsMap: any = { ...store.settings };
@@ -1436,7 +1444,7 @@ export async function getCmsSections(
   includeInactive = includeDrafts
 ): Promise<CmsSection[]> {
   let sections: CmsSection[] = [];
-  const supabase = createClient();
+  const supabase = createAdminClient();
 
   if (supabase) {
     const { data } = await supabase
@@ -1464,7 +1472,7 @@ export async function getCmsSections(
     // Return clean published fields without draft overrides
     return filtered
       .map((s) => {
-        const { draft_data, ...published } = s;
+        const { draft_data, has_draft, ...published } = s;
         return published as CmsSection;
       })
       .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
