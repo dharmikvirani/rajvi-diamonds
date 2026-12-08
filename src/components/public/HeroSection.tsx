@@ -51,13 +51,7 @@ export default function HeroSection({
         }))
       : defaultButtons;
 
-  const defaultItems = [
-    { title: 'Rose Octagone', highlight: '8-Fold Dome' },
-    { title: 'Tulip Cut', highlight: 'Botanical Silhouette' },
-    { title: 'Calibrated Parcels', highlight: 'Precision Sizing' },
-  ];
-
-  const hallmarkPills = items && items.length > 0 ? items : defaultItems;
+  const highlights = items?.filter((item) => item.title?.trim()) ?? [];
   const whatsappDirectUrl = whatsappNumber
     ? generateWhatsAppUrl({ phoneNumber: whatsappNumber })
     : '/contact';
@@ -81,7 +75,7 @@ export default function HeroSection({
             </p>
 
             {/* Primary & Secondary CTAs */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full sm:w-auto mb-10">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full sm:w-auto">
               {actionButtons.map((btn, bIdx) => {
                 const isPrimary = btn.variant === 'primary' || bIdx === 0;
                 const isWhatsAppOutline =
@@ -115,23 +109,24 @@ export default function HeroSection({
               })}
             </div>
 
-            {/* Clean Hallmark Grid (No orphan wrapping dots) */}
-            <div className="pt-6 border-t border-rajvi-borderLight w-full grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {hallmarkPills.map((pill, pIdx) => (
-                <div key={pIdx} className="space-y-0.5">
-                  <span className="block text-xs font-semibold text-[#111111] tracking-wide">
-                    {pill.title}
-                  </span>
-                  <span className="block text-xs text-[#777777]">{pill.highlight}</span>
-                </div>
-              ))}
-            </div>
+            {highlights.length > 0 && (
+              <ul className="mt-10 pt-6 border-t border-rajvi-borderLight w-full grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {highlights.map((pill, index) => (
+                  <li key={pill.id ?? index} className="space-y-0.5">
+                    <span className="block text-xs font-semibold text-[#111111] tracking-wide">
+                      {pill.title}
+                    </span>
+                    <span className="block text-xs text-[#777777]">{pill.highlight}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {/* Right Column: Primary Diamond Showcase */}
           <div className="lg:col-span-5">
-            <div className="relative aspect-square w-full overflow-hidden bg-white border border-rajvi-borderLight p-3 shadow-sm group">
-              <div className="relative w-full h-full overflow-hidden bg-[#F7F5F0]">
+            <div className="bg-white border border-rajvi-borderLight p-3 shadow-sm">
+              <div className="relative aspect-square overflow-hidden bg-[#F7F5F0] group">
                 <Image
                   src={heroDiamondImage}
                   alt={imageAlt}
@@ -140,25 +135,19 @@ export default function HeroSection({
                   sizes="(max-width: 1024px) 100vw, 42vw"
                   className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#111111]/65 via-transparent to-transparent" />
-
-                <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3 p-3.5 bg-white/95 backdrop-blur-sm border border-rajvi-borderLight">
-                  <div className="min-w-0">
-                    <span className="block text-[10px] uppercase tracking-[0.2em] text-rajvi-goldMuted font-semibold">
-                      Signature Cut
-                    </span>
-                    <span className="block font-serif text-lg text-[#111111] truncate">
-                      Rose Octagone
-                    </span>
-                  </div>
-                  <a
-                    href="/collections/rose-octagone"
-                    className="shrink-0 px-3.5 py-2 bg-[#111111] hover:bg-rajvi-gold text-white hover:text-[#111111] text-[10px] uppercase tracking-widest font-semibold transition-colors"
-                  >
-                    View Cut
-                  </a>
-                </div>
               </div>
+              <a
+                href="/contact#custom-cutting"
+                className="group flex items-center justify-between gap-4 px-3 py-3.5 sm:px-4 text-[#111111] hover:bg-rajvi-offWhite transition-colors"
+              >
+                <div>
+                  <span className="block font-serif text-xl">Request a Custom Cut</span>
+                  <span className="block mt-1 text-xs text-[#777777]">
+                    Share the shape and size you need.
+                  </span>
+                </div>
+                <ArrowRight aria-hidden="true" className="w-4 h-4 shrink-0 text-rajvi-goldMuted transition-transform group-hover:translate-x-0.5" />
+              </a>
             </div>
           </div>
         </div>

@@ -445,11 +445,7 @@ export const initialCmsSections: CmsSection[] = [
       { label: 'Explore Diamond Collections', href: '/collections', variant: 'primary', is_active: true },
       { label: 'WhatsApp Inquiry', href: '/contact', variant: 'outline', is_active: true },
     ],
-    items: [
-      { id: 'hp-1', title: 'Rose Octagone', highlight: '8-Fold Dome', icon: 'Sparkles' },
-      { id: 'hp-2', title: 'Tulip Cut', highlight: 'Floral Petal Silhouette', icon: 'Sparkles' },
-      { id: 'hp-3', title: 'Calibrated Parcels', highlight: 'Precision Sizing', icon: 'Gem' },
-    ],
+    items: [],
     is_active: true,
     display_order: 1,
     has_draft: false,

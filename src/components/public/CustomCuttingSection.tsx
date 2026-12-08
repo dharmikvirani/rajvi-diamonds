@@ -97,7 +97,7 @@ export default function CustomCuttingSection({
   };
 
   const content = (
-    <div className="bg-white border border-rajvi-borderLight p-6 sm:p-10 lg:p-12">
+    <div id="custom-cutting" className="scroll-mt-28 bg-white border border-rajvi-borderLight p-6 sm:p-10 lg:p-12">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Left Column: Editorial Introduction */}
         <div className="lg:col-span-5 space-y-5">

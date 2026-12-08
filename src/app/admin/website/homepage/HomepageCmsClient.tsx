@@ -481,14 +481,17 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
                   {/* Hallmark Pills */}
                   <div>
                     <label className="block text-[11px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 mb-2">
-                      Hallmark Cut Pills (Displayed below CTAs)
+                      Optional Highlights
                     </label>
+                    <p className="mb-2 text-xs text-white/60">
+                      Leave this list empty to hide the highlights below the hero buttons. Publish the section to update the live homepage.
+                    </p>
                     <div className="space-y-2">
                       {(formData.items || []).map((pill: any, pIdx: number) => (
                         <div key={pIdx} className="flex items-center gap-3">
                           <input
                             type="text"
-                            placeholder="Title (e.g. Rose Octagone)"
+                            placeholder="Title"
                             value={pill.title || ''}
                             onChange={(e) => {
                               const newItems = [...(formData.items || [])];
@@ -499,7 +502,7 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
                           />
                           <input
                             type="text"
-                            placeholder="Highlight (e.g. 8-Fold Dome)"
+                            placeholder="Short detail"
                             value={pill.highlight || ''}
                             onChange={(e) => {
                               const newItems = [...(formData.items || [])];
@@ -525,13 +528,13 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
                         onClick={() => {
                           const newItems = [
                             ...(formData.items || []),
-                            { id: `hp-${Date.now()}`, title: 'New Cut', highlight: 'Specification', icon: 'Sparkles' },
+                            { id: `hp-${Date.now()}`, title: '', highlight: '', icon: 'Sparkles' },
                           ];
                           setFormData({ ...formData, items: newItems });
                         }}
                         className="inline-flex items-center gap-1.5 text-xs text-rajvi-gold hover:text-rajvi-goldLight font-medium pt-1"
                       >
-                        <Plus className="w-3.5 h-3.5" /> Add Hallmark Pill
+                        <Plus className="w-3.5 h-3.5" /> Add Highlight
                       </button>
                     </div>
                   </div>
