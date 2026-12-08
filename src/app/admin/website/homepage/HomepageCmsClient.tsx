@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import { CmsSection, CmsBenefitCardItem, CmsCraftsmanshipStageItem } from '@/lib/types';
 import {
   ArrowUp,
@@ -15,13 +14,10 @@ import {
   ExternalLink,
   Plus,
   Trash2,
-  Upload,
-  Sparkles,
   Save,
   Send,
   X,
   Layers,
-  Image as ImageIcon,
 } from 'lucide-react';
 import AdminToast from '@/components/admin/AdminToast';
 
@@ -34,7 +30,6 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
   const [editingSection, setEditingSection] = useState<CmsSection | null>(null);
   const [formData, setFormData] = useState<Partial<CmsSection>>({});
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
@@ -175,34 +170,6 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
       showToast(err.message || 'Error saving draft', 'error');
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  // Image Upload handler via Cloudinary
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, targetField: string = 'image_url') => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsUploading(true);
-    try {
-      const uploadData = new FormData();
-      uploadData.append('file', file);
-
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: uploadData,
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Image upload failed');
-
-      setFormData((prev) => ({ ...prev, [targetField]: data.imageUrl }));
-      showToast('Image uploaded to Cloudinary');
-    } catch (err: any) {
-      showToast(err.message || 'Upload failed', 'error');
-    } finally {
-      setIsUploading(false);
-      if (e.target) e.target.value = '';
     }
   };
 
@@ -442,42 +409,6 @@ export default function HomepageCmsClient({ initialSections }: HomepageCmsClient
               {/* HERO SECTION SPECIFIC FIELDS */}
               {editingSection.section_key === 'hero' && (
                 <div className="space-y-5 pt-4 border-t border-rajvi-borderDark/60">
-                  <h4 className="text-xs uppercase tracking-wider text-rajvi-gold font-semibold">
-                    Hero Showcase Image & CTAs
-                  </h4>
-
-                  {/* Image Upload */}
-                  <div className="flex flex-col sm:flex-row items-start gap-4">
-                    {formData.image_url && (
-                      <div className="relative w-32 h-32 rounded-sm overflow-hidden border border-rajvi-borderDark shrink-0 bg-[#0D0C0A]">
-                        <Image
-                          src={formData.image_url}
-                          alt="Hero Preview"
-                          fill
-                          className="object-cover"
-                        />
-                      </div>
-                    )}
-
-                    <div className="flex-1 space-y-2">
-                      <label className="block text-[11px] font-sans text-rajvi-offWhite/80">
-                        Upload Hero Macro Diamond Photo (Cloudinary)
-                      </label>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handleImageUpload(e, 'image_url')}
-                        disabled={isUploading}
-                        className="text-xs text-white/60 file:mr-3 file:py-1.5 file:px-3 file:rounded-sm file:border-0 file:text-xs file:font-semibold file:bg-rajvi-gold file:text-rajvi-black hover:file:bg-rajvi-goldLight"
-                      />
-                      {isUploading && (
-                        <p className="text-xs text-rajvi-gold flex items-center gap-1.5 mt-1">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Uploading to Cloudinary...
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
                   {/* Hallmark Pills */}
                   <div>
                     <label className="block text-[11px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 mb-2">

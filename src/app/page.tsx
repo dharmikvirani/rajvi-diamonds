@@ -136,8 +136,6 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                   heading={heroHeading}
                   subtitle={heroSubtitle}
                   badge={sec.badge}
-                  imageUrl={sec.image_url || settings.hero_image_url}
-                  imageAlt={sec.image_alt}
                   buttons={sec.buttons}
                   items={sec.items}
                   whatsappNumber={settings.whatsapp_number}

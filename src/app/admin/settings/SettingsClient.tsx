@@ -506,55 +506,6 @@ export default function SettingsClient({
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium">
-                    Hero Section Background Diamond Image
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        hero_image_url:
-                          'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?auto=format&fit=crop&w=2000&q=85',
-                      }))
-                    }
-                    className="text-[11px] font-sans uppercase tracking-wider text-rajvi-gold hover:text-rajvi-goldLight transition-colors font-medium"
-                  >
-                    Reset to Default Photo
-                  </button>
-                </div>
-                <input
-                  type="url"
-                  name="hero_image_url"
-                  placeholder="https://images.unsplash.com/photo-... or custom diamond image URL"
-                  value={settings.hero_image_url || ''}
-                  onChange={handleChange}
-                  className="w-full px-3.5 py-2.5 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm text-[13px] font-mono text-rajvi-offWhite focus:outline-none focus:border-rajvi-gold transition-colors"
-                />
-                <p className="text-[11px] font-sans text-rajvi-offWhite/50 mt-1">
-                  Enter any diamond photography image URL. Changes reflect instantly on the homepage.
-                </p>
-
-                {/* Live Preview */}
-                {settings.hero_image_url && (
-                  <div className="mt-2.5 p-2 bg-[#1F1E1A] border border-rajvi-borderDark rounded-sm flex items-center gap-3">
-                    <div className="relative w-20 h-12 bg-black rounded-sm overflow-hidden shrink-0 border border-rajvi-borderDark">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={settings.hero_image_url}
-                        alt="Hero Preview"
-                        className="w-full h-full object-cover object-center"
-                      />
-                    </div>
-                    <div className="text-[12px] text-rajvi-offWhite/70 truncate flex-1 font-mono">
-                      {settings.hero_image_url}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div>
                 <label className="block text-[12px] font-sans uppercase tracking-wider text-rajvi-offWhite/80 font-medium mb-1.5">
                   Brand Introduction
                 </label>
