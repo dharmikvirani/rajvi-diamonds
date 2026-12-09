@@ -264,7 +264,7 @@ export function formatDiamondRow(d: any): Diamond {
 
 // ----------------- Categories -----------------
 
-export async function getCategories(): Promise<Category[]> {
+export async function getCategories({ requireDatabase = false } = {}): Promise<Category[]> {
   const supabase = createClient();
   if (supabase) {
     const { data, error } = await supabase
@@ -273,10 +273,11 @@ export async function getCategories(): Promise<Category[]> {
       .eq('is_active', true)
       .order('display_order', { ascending: true });
 
-    if (!error && data && data.length > 0) {
+    if (!error && data && (requireDatabase || data.length > 0)) {
       return data;
     }
   }
+  if (requireDatabase) throw new Error('Could not load catalogue categories.');
   const store = readLocalStore();
   return store.categories.filter((c) => c.is_active);
 }
@@ -384,7 +385,10 @@ export async function deleteCategory(id: string): Promise<boolean> {
 
 // ----------------- Diamonds -----------------
 
-export async function getDiamonds(filters?: FilterParams): Promise<Diamond[]> {
+export async function getDiamonds(
+  filters?: FilterParams,
+  { requireDatabase = false } = {},
+): Promise<Diamond[]> {
   const supabase = createClient();
   if (supabase) {
     let query = supabase
@@ -454,6 +458,7 @@ export async function getDiamonds(filters?: FilterParams): Promise<Diamond[]> {
   }
 
   // Local persistent fallback filtering
+  if (requireDatabase) throw new Error('Could not load catalogue diamonds.');
   const store = readLocalStore();
   let results = store.diamonds.filter((d) => d.is_active).map(formatDiamondRow);
 
